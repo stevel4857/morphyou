@@ -11,9 +11,9 @@
   const MAX_PINS = 12;
   const LENGTH_FILTERS = ['all', 'under5', '5to20', '20plus'];
   const DEFAULT_PINS = [
-    { id: 'pin-ai-movies', label: 'AI Movies', query: 'AI movies OR AI short film', minDurationFilter: 'all' },
-    { id: 'pin-ai-longform', label: 'AI Long-Form', query: 'AI documentary OR AI deep dive', minDurationFilter: '20plus' },
-    { id: 'pin-music', label: 'Music', query: 'music', minDurationFilter: 'all' }
+    { id: 'pin-ai-movies', label: 'AI Movies', query: 'AI movies OR AI short film', durationFilter: 'all' },
+    { id: 'pin-ai-longform', label: 'AI Long-Form', query: 'AI documentary OR AI deep dive', durationFilter: '20plus' },
+    { id: 'pin-music', label: 'Music', query: 'music', durationFilter: 'all' }
   ];
 
   function textOf(value) {
@@ -49,7 +49,7 @@
         id: fallbackId || makeId(),
         label: query,
         query: query,
-        minDurationFilter: 'all'
+        durationFilter: 'all'
       };
     }
     const source = input || {};
@@ -60,7 +60,7 @@
       id: textOf(source.id) || fallbackId || makeId(),
       label: label,
       query: query,
-      minDurationFilter: normalizeLengthFilter(source.minDurationFilter)
+      durationFilter: normalizeLengthFilter(source.durationFilter || source.minDurationFilter)
     };
   }
 
@@ -82,7 +82,7 @@
       id: pin.id,
       label: pin.label,
       query: pin.query,
-      minDurationFilter: pin.minDurationFilter
+      durationFilter: pin.durationFilter
     };
   }
 

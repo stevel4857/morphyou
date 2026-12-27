@@ -37,6 +37,7 @@
     lengthFilter: 'all',
     dateFilter: 'any',
     pinEditor: null,
+    loopQueue: false,
     lastUrl: location.href,
     rendering: false,
     toastTimer: null,
@@ -162,11 +163,11 @@
     location.assign(Url.buildHomeUrl());
   }
 
-  function goSearch(query, minDurationFilter) {
+  function goSearch(query, durationFilter) {
     var q = String(query || '').trim();
     if (!q) return;
     try {
-      if (minDurationFilter) sessionStorage.setItem('morphyouLengthFilter', minDurationFilter);
+      if (durationFilter) sessionStorage.setItem('morphyouLengthFilter', durationFilter);
       else sessionStorage.removeItem('morphyouLengthFilter');
     } catch (err) {
       // Ignore storage failures; results will fall back to All.
@@ -201,6 +202,7 @@
     state.pins = await pinsStore.list();
     state.channels = await channelStore.list();
     state.playback = await playback.getState();
+    if (state.playback.active) state.loopQueue = state.playback.loop;
   }
 
   function searchFormHtml(id, value, autofocus) {
@@ -255,7 +257,14 @@
           '<button class="my-icon-btn" data-action="comments" type="button">' +
           (state.settings.commentsVisible ? 'Hide comments' : 'Comments') +
           '</button>' +
-          (state.playback.active ? sleepSelectHtml() : '')
+          (state.playback.active
+            ? '<button class="my-icon-btn" data-action="queue-prev" type="button">Prev</button>' +
+              '<button class="my-icon-btn" data-action="queue-next" type="button">Next</button>' +
+              '<button class="my-icon-btn' + (state.playback.loop ? ' is-saved' : '') + '" data-action="queue-loop" type="button">' +
+              (state.playback.loop ? 'Loop on' : 'Loop') +
+              '</button>' +
+              sleepSelectHtml()
+            : '')
         : '') +
       '<button class="my-icon-btn" data-action="channels" type="button"><span class="my-label">My Channels</span><span class="my-label-short">Channels</span></button>' +
       '<button class="my-icon-btn" data-action="library" type="button"><span class="my-label">Saved</span> <span class="my-count">' +
@@ -320,7 +329,7 @@
       '<form class="my-pin-editor" data-pin-form>' +
       '<input name="label" maxlength="32" placeholder="Label" value="' + escapeHtml(pin.label || '') + '" />' +
       '<input name="query" maxlength="120" placeholder="YouTube search query" value="' + escapeHtml(pin.query || '') + '" />' +
-      '<select name="minDurationFilter">' + pinLengthOptions(pin.minDurationFilter || 'all') + '</select>' +
+      '<select name="durationFilter">' + pinLengthOptions(pin.durationFilter || 'all') + '</select>' +
       '<button class="my-btn" type="submit">' + (pin.id ? 'Save' : 'Add') + '</button>' +
       '<button class="my-btn" data-action="cancel-pin" type="button">Cancel</button>' +
       '</form>'
@@ -445,6 +454,10 @@
       '</div>' +
       '<div class="my-home-actions">' +
       '<button class="my-btn my-btn-primary" data-action="play-all" type="button"' + (videos.length ? '' : ' disabled') + '>Play All</button>' +
+      '<button class="my-btn" data-action="shuffle" type="button"' + (videos.length ? '' : ' disabled') + '>Shuffle</button>' +
+      '<button class="my-btn' + (state.loopQueue ? ' my-btn-primary' : '') + '" data-action="toggle-loop" type="button">' +
+      (state.loopQueue ? 'Loop on' : 'Loop') +
+      '</button>' +
       sleepSelectHtml() +
       '<button class="my-btn" data-action="close-library" type="button">Close</button>' +
       '</div>' +
@@ -960,7 +973,7 @@
     } else if (action === 'run-pin') {
       event.preventDefault();
       pinsStore.get(actionEl.getAttribute('data-pin-id')).then(function (pin) {
-        if (pin) goSearch(pin.query, pin.minDurationFilter);
+        if (pin) goSearch(pin.query, pin.durationFilter);
       });
     } else if (action === 'remove-pin') {
       event.preventDefault();
@@ -976,7 +989,7 @@
       });
     } else if (action === 'add-pin') {
       event.preventDefault();
-      state.pinEditor = { id: '', label: '', query: '', minDurationFilter: 'all' };
+      state.pinEditor = { id: '', label: '', query: '', durationFilter: 'all' };
       render();
     } else if (action === 'cancel-pin') {
       event.preventDefault();
@@ -986,7 +999,7 @@
       event.preventDefault();
       pinsStore.toggle(state.query, {
         label: state.query,
-        minDurationFilter: PinsApi.normalizeLengthFilter(state.lengthFilter)
+        durationFilter: PinsApi.normalizeLengthFilter(state.lengthFilter)
       }).then(function (result) {
         showToast(result.pinned ? 'Search pinned' : 'Pin removed');
         return render();
@@ -999,12 +1012,39 @@
       event.preventDefault();
       state.dateFilter = actionEl.getAttribute('data-filter') || 'any';
       renderResults();
-    } else if (action === 'play-all') {
+    } else if (action === 'play-all' || action === 'shuffle') {
       event.preventDefault();
       library.listVideos(state.libraryFilter === 'All' ? 'All' : state.libraryFilter).then(function (videos) {
-        return playback.startQueue(videos, state.libraryFilter).then(function () {
-          if (videos[0]) goWatch(videos[0].url);
+        return playback.startQueue(videos, state.libraryFilter, {
+          shuffle: action === 'shuffle',
+          loop: state.loopQueue
+        }).then(function (started) {
+          if (started.queue[0]) goWatch(started.queue[0].url);
         });
+      });
+    } else if (action === 'toggle-loop') {
+      event.preventDefault();
+      state.loopQueue = !state.loopQueue;
+      playback.setLoop(state.loopQueue).then(function () {
+        return render();
+      });
+    } else if (action === 'queue-prev') {
+      event.preventDefault();
+      playback.prevVideo(Url.getVideoId(location.href)).then(function (prev) {
+        if (prev) goWatch(prev.url);
+      });
+    } else if (action === 'queue-next') {
+      event.preventDefault();
+      playback.nextVideo(Url.getVideoId(location.href)).then(function (next) {
+        if (next) goWatch(next.url);
+        else showToast('Queue finished');
+      });
+    } else if (action === 'queue-loop') {
+      event.preventDefault();
+      playback.setLoop(!state.playback.loop).then(function (next) {
+        state.playback = next;
+        state.loopQueue = next.loop;
+        return render();
       });
     } else if (action === 'add-channel') {
       event.preventDefault();
@@ -1049,11 +1089,11 @@
       event.preventDefault();
       var label = form.querySelector('[name="label"]').value;
       var query = form.querySelector('[name="query"]').value;
-      var minDurationFilter = form.querySelector('[name="minDurationFilter"]').value;
+      var durationFilter = form.querySelector('[name="durationFilter"]').value;
       var editingId = state.pinEditor && state.pinEditor.id;
       var save = editingId
-        ? pinsStore.update(editingId, { label: label, query: query, minDurationFilter: minDurationFilter })
-        : pinsStore.add({ label: label, query: query, minDurationFilter: minDurationFilter });
+        ? pinsStore.update(editingId, { label: label, query: query, durationFilter: durationFilter })
+        : pinsStore.add({ label: label, query: query, durationFilter: durationFilter });
       save.then(function () {
         state.pinEditor = null;
         showToast(editingId ? 'Pin updated' : 'Pin added');

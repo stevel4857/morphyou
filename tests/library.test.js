@@ -22,8 +22,8 @@ describe('saved library and categories', function () {
     library = LibraryApi.createLibrary(LibraryApi.createMemoryStorage());
   });
 
-  it('starts with the default Saved category and no videos', async function () {
-    assert.deepEqual(await library.listCategories(), ['Saved']);
+  it('starts with the default Saved and Music categories and no videos', async function () {
+    assert.deepEqual(await library.listCategories(), ['Saved', 'Music']);
     assert.deepEqual(await library.listVideos(), []);
     assert.equal(await library.count(), 0);
   });
@@ -53,12 +53,11 @@ describe('saved library and categories', function () {
 
   it('creates categories and filters videos', async function () {
     await library.createCategory('Focus');
-    await library.createCategory('Music');
     await library.saveVideo(sample(), 'Focus');
     await library.saveVideo(sample({ id: 'abcdefghijk', title: 'Second' }), 'Music');
 
     const categories = await library.listCategories();
-    assert.deepEqual(categories, ['Saved', 'Focus', 'Music']);
+    assert.deepEqual(categories, ['Saved', 'Music', 'Focus']);
     assert.equal((await library.listVideos('Focus')).length, 1);
     assert.equal((await library.listVideos('Music'))[0].id, 'abcdefghijk');
     assert.equal((await library.listVideos('All')).length, 2);
@@ -87,5 +86,11 @@ describe('saved library and categories', function () {
     await assert.rejects(function () {
       return library.renameCategory('Saved', 'Archive');
     });
+  });
+
+  it('seeds Music once and still lets the user delete it', async function () {
+    assert.ok((await library.listCategories()).includes('Music'));
+    await library.deleteCategory('Music');
+    assert.equal((await library.listCategories()).includes('Music'), false);
   });
 });

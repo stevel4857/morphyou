@@ -8,6 +8,7 @@
   'use strict';
 
   const DEFAULT_CATEGORY = 'Saved';
+  const MUSIC_CATEGORY = 'Music';
   const STORAGE_KEY = 'morphyouLibrary';
 
   function now() {
@@ -27,7 +28,8 @@
   function emptyState() {
     return {
       videos: [],
-      categories: [DEFAULT_CATEGORY]
+      categories: [DEFAULT_CATEGORY, MUSIC_CATEGORY],
+      musicSeeded: true
     };
   }
 
@@ -37,7 +39,8 @@
       videos: (source.videos || []).map(function (video) {
         return Object.assign({}, video);
       }),
-      categories: (source.categories && source.categories.length ? source.categories : [DEFAULT_CATEGORY]).slice()
+      categories: (source.categories && source.categories.length ? source.categories : [DEFAULT_CATEGORY, MUSIC_CATEGORY]).slice(),
+      musicSeeded: Boolean(source.musicSeeded)
     };
   }
 
@@ -114,6 +117,13 @@
       if (state.categories.indexOf(DEFAULT_CATEGORY) === -1) {
         state.categories.unshift(DEFAULT_CATEGORY);
       }
+      if (!state.musicSeeded) {
+        if (state.categories.indexOf(MUSIC_CATEGORY) === -1) {
+          state.categories.splice(1, 0, MUSIC_CATEGORY);
+        }
+        state.musicSeeded = true;
+        await store.set(STORAGE_KEY, state);
+      }
       return state;
     }
 
@@ -122,6 +132,7 @@
       if (next.categories.indexOf(DEFAULT_CATEGORY) === -1) {
         next.categories.unshift(DEFAULT_CATEGORY);
       }
+      next.musicSeeded = true;
       await store.set(STORAGE_KEY, next);
       return next;
     }
@@ -259,6 +270,7 @@
 
     return {
       DEFAULT_CATEGORY: DEFAULT_CATEGORY,
+      MUSIC_CATEGORY: MUSIC_CATEGORY,
       STORAGE_KEY: STORAGE_KEY,
       listVideos: listVideos,
       getVideo: getVideo,
@@ -278,6 +290,7 @@
 
   return {
     DEFAULT_CATEGORY: DEFAULT_CATEGORY,
+    MUSIC_CATEGORY: MUSIC_CATEGORY,
     STORAGE_KEY: STORAGE_KEY,
     emptyState: emptyState,
     normalizeCategoryName: normalizeCategoryName,

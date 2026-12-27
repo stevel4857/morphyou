@@ -12,7 +12,7 @@ Version: **1.0.0**
 - Keeps native watch-page playback, fullscreen, theater mode, captions, speed, and quality
 - Saves videos and custom categories in `chrome.storage.local`
 - Includes an **Original YouTube** toggle when you want the standard site back
-- Lets you pin labeled search shortcuts with optional length filters, and play a Saved category with a sleep timer
+- Lets you pin labeled search shortcuts with optional length filters, and play a Saved or Music category with Play All, Shuffle, Loop, and a sleep timer
 - Adds a chronological **My Channels** view from public YouTube RSS feeds
 - Shows a chapters and transcript drawer on watch pages
 - Includes an optional **De-clickbait** toggle, off by default

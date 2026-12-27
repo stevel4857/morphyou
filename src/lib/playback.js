@@ -22,6 +22,8 @@
       category: '',
       queue: [],
       index: 0,
+      shuffle: false,
+      loop: false,
       sleepMode: 'off',
       sleepUntil: null
     };
@@ -42,9 +44,23 @@
       category: source.category || '',
       queue: (source.queue || []).map(cloneVideo),
       index: Number(source.index) || 0,
+      shuffle: Boolean(source.shuffle),
+      loop: Boolean(source.loop),
       sleepMode: source.sleepMode || 'off',
       sleepUntil: source.sleepUntil == null ? null : Number(source.sleepUntil)
     };
+  }
+
+  function shuffleQueue(videos, random) {
+    const queue = (videos || []).map(cloneVideo);
+    const rand = typeof random === 'function' ? random : Math.random;
+    for (let i = queue.length - 1; i > 0; i--) {
+      const j = Math.floor(rand() * (i + 1));
+      const tmp = queue[i];
+      queue[i] = queue[j];
+      queue[j] = tmp;
+    }
+    return queue;
   }
 
   function sleepUntilFor(mode, now) {
@@ -100,15 +116,19 @@
       return cloneState(await store.get());
     }
 
-    async function startQueue(videos, category) {
-      const queue = (videos || []).filter(function (video) {
+    async function startQueue(videos, category, options) {
+      const opts = options || {};
+      const source = (videos || []).filter(function (video) {
         return video && video.id;
-      }).map(cloneVideo);
+      });
+      const queue = opts.shuffle ? shuffleQueue(source, opts.random) : source.map(cloneVideo);
       const state = {
         active: queue.length > 0,
         category: category || 'Saved',
         queue: queue,
         index: 0,
+        shuffle: Boolean(opts.shuffle),
+        loop: Boolean(opts.loop),
         sleepMode: 'off',
         sleepUntil: null
       };
@@ -129,22 +149,50 @@
       return getState();
     }
 
+    function currentIndex(state, currentId) {
+      const found = state.queue.findIndex(function (video) {
+        return video.id === currentId;
+      });
+      return found >= 0 ? found : state.index;
+    }
+
     async function nextVideo(currentId) {
       const state = await getState();
       if (!state.active || !state.queue.length) return null;
-      let index = state.queue.findIndex(function (video) {
-        return video.id === currentId;
-      });
-      if (index < 0) index = state.index;
-      const next = state.queue[index + 1] || null;
-      if (!next) {
-        state.active = false;
-        await store.set(state);
-        return null;
+      const index = currentIndex(state, currentId);
+      let nextIndex = index + 1;
+      if (nextIndex >= state.queue.length) {
+        if (!state.loop) {
+          state.active = false;
+          await store.set(state);
+          return null;
+        }
+        nextIndex = 0;
       }
-      state.index = index + 1;
+      state.index = nextIndex;
       await store.set(state);
-      return cloneVideo(next);
+      return cloneVideo(state.queue[nextIndex]);
+    }
+
+    async function prevVideo(currentId) {
+      const state = await getState();
+      if (!state.active || !state.queue.length) return null;
+      const index = currentIndex(state, currentId);
+      let prevIndex = index - 1;
+      if (prevIndex < 0) {
+        if (!state.loop) return cloneVideo(state.queue[0]);
+        prevIndex = state.queue.length - 1;
+      }
+      state.index = prevIndex;
+      await store.set(state);
+      return cloneVideo(state.queue[prevIndex]);
+    }
+
+    async function setLoop(loop) {
+      const state = await getState();
+      state.loop = Boolean(loop);
+      await store.set(state);
+      return getState();
     }
 
     async function setSleepMode(mode, now) {
@@ -168,6 +216,8 @@
       startQueue: startQueue,
       setIndexForVideo: setIndexForVideo,
       nextVideo: nextVideo,
+      prevVideo: prevVideo,
+      setLoop: setLoop,
       setSleepMode: setSleepMode,
       clear: clear
     };
@@ -177,6 +227,7 @@
     STORAGE_KEY: STORAGE_KEY,
     SLEEP_OPTIONS: SLEEP_OPTIONS,
     emptyState: emptyState,
+    shuffleQueue: shuffleQueue,
     sleepUntilFor: sleepUntilFor,
     isSleepExpired: isSleepExpired,
     createMemoryStorage: createMemoryStorage,

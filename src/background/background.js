@@ -15,7 +15,7 @@ chrome.runtime.onInstalled.addListener(async function () {
   }
   if (!current.morphyouLibrary) {
     await chrome.storage.local.set({
-      morphyouLibrary: { videos: [], categories: ['Saved'] }
+      morphyouLibrary: { videos: [], categories: ['Saved', 'Music'], musicSeeded: true }
     });
   }
   if (!current.morphyouPins) {
@@ -23,9 +23,9 @@ chrome.runtime.onInstalled.addListener(async function () {
       morphyouPins: {
         seeded: true,
         pins: [
-          { id: 'pin-ai-movies', label: 'AI Movies', query: 'AI movies OR AI short film', minDurationFilter: 'all' },
-          { id: 'pin-ai-longform', label: 'AI Long-Form', query: 'AI documentary OR AI deep dive', minDurationFilter: '20plus' },
-          { id: 'pin-music', label: 'Music', query: 'music', minDurationFilter: 'all' }
+          { id: 'pin-ai-movies', label: 'AI Movies', query: 'AI movies OR AI short film', durationFilter: 'all' },
+          { id: 'pin-ai-longform', label: 'AI Long-Form', query: 'AI documentary OR AI deep dive', durationFilter: '20plus' },
+          { id: 'pin-music', label: 'Music', query: 'music', durationFilter: 'all' }
         ]
       }
     });

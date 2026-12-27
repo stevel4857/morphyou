@@ -17,7 +17,7 @@ describe('pinned search pills', function () {
     const list = await fresh.list();
     assert.deepEqual(list.map((pin) => pin.label), ['AI Movies', 'AI Long-Form', 'Music']);
     assert.equal(list[0].query, 'AI movies OR AI short film');
-    assert.equal(list[1].minDurationFilter, '20plus');
+    assert.equal(list[1].durationFilter, '20plus');
     assert.equal(list[2].query, 'music');
   });
 
@@ -25,13 +25,13 @@ describe('pinned search pills', function () {
     const created = await pins.add({
       label: 'Focus',
       query: 'calm piano',
-      minDurationFilter: '5to20'
+      durationFilter: '5to20'
     });
     assert.equal(created.label, 'Focus');
     assert.equal((await pins.list()).length, 1);
-    const updated = await pins.update(created.id, { label: 'Deep Focus', minDurationFilter: '20plus' });
+    const updated = await pins.update(created.id, { label: 'Deep Focus', durationFilter: '20plus' });
     assert.equal(updated.label, 'Deep Focus');
-    assert.equal(updated.minDurationFilter, '20plus');
+    assert.equal(updated.durationFilter, '20plus');
     assert.equal(await pins.remove(created.id), true);
     assert.deepEqual(await pins.list(), []);
   });
