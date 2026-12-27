@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>MorphYou</title>
+    <link rel="stylesheet" href="popup.css" />
+  </head>
+  <body>
+    <header class="brand">
+      <img src="../../icons/icon48.png" alt="" width="36" height="36" />
+      <div>
+        <h1>Morph<span>You</span></h1>
+        <p>Search-first YouTube</p>
+      </div>
+    </header>
+
+    <label class="row">
+      <span>
+        <strong>Enable MorphYou</strong>
+        <small>Hide the algorithmic home feed</small>
+      </span>
+      <input id="enabled" type="checkbox" />
+    </label>
+
+    <label class="row">
+      <span>
+        <strong>Original YouTube</strong>
+        <small>Temporarily restore the native site</small>
+      </span>
+      <input id="original" type="checkbox" />
+    </label>
+
+    <div class="links">
+      <a id="home-link" href="https://www.youtube.com/" target="_blank" rel="noreferrer">YouTube Home</a>
+      <a id="saved-link" href="https://www.youtube.com/?morphyou=saved" target="_blank" rel="noreferrer">Saved</a>
+    </div>
+
+    <p class="meta">v1.0.0 · Saved locally in this browser</p>
+    <script src="../lib/settings.js"></script>
+    <script src="popup.js"></script>
+  </body>
+</html>
