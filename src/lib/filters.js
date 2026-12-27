@@ -39,8 +39,15 @@
     return null;
   }
 
+  function normalizeLengthFilter(filterId) {
+    const raw = textOf(filterId).toLowerCase();
+    if (raw === '20plus' || raw === '20m+' || raw === '20+') return 'over20';
+    if (raw === 'under5' || raw === '5to20' || raw === 'over20' || raw === 'all') return raw;
+    return 'all';
+  }
+
   function matchesLength(video, filterId) {
-    const filter = filterId || 'all';
+    const filter = normalizeLengthFilter(filterId);
     if (filter === 'all') return true;
     const seconds = durationToSeconds(video && video.duration);
     if (seconds == null) return false;
@@ -111,6 +118,7 @@
     LENGTH_FILTERS: LENGTH_FILTERS,
     DATE_FILTERS: DATE_FILTERS,
     durationToSeconds: durationToSeconds,
+    normalizeLengthFilter: normalizeLengthFilter,
     matchesLength: matchesLength,
     ageToMs: ageToMs,
     matchesDate: matchesDate,

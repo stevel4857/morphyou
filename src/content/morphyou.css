@@ -584,14 +584,42 @@ html.morphyou-on.morphyou-fullscreen #morphyou-root .my-watch-bar {
   gap: 2px;
 }
 
-.my-pin-remove {
+.my-pin-remove,
+.my-pin-edit {
   border: 0;
   background: transparent;
   color: #9aa0a6;
   cursor: pointer;
-  font-size: 16px;
+  font-size: 12px;
   line-height: 1;
   padding: 0 4px;
+}
+
+.my-pin-remove {
+  font-size: 16px;
+}
+
+.my-pin-editor {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: center;
+  width: min(640px, 100%);
+  margin-top: 12px;
+}
+
+.my-pin-editor input,
+.my-pin-editor select {
+  background: #1f1f1f;
+  color: #f1f3f4;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 10px;
+  padding: 8px 10px;
+}
+
+.my-pin-editor input[name="query"] {
+  min-width: min(280px, 100%);
+  flex: 1;
 }
 
 .my-filters {

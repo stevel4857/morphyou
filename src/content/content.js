@@ -36,6 +36,7 @@
     channels: [],
     lengthFilter: 'all',
     dateFilter: 'any',
+    pinEditor: null,
     lastUrl: location.href,
     rendering: false,
     toastTimer: null,
@@ -161,10 +162,27 @@
     location.assign(Url.buildHomeUrl());
   }
 
-  function goSearch(query) {
+  function goSearch(query, minDurationFilter) {
     var q = String(query || '').trim();
     if (!q) return;
+    try {
+      if (minDurationFilter) sessionStorage.setItem('morphyouLengthFilter', minDurationFilter);
+      else sessionStorage.removeItem('morphyouLengthFilter');
+    } catch (err) {
+      // Ignore storage failures; results will fall back to All.
+    }
     location.assign(Url.buildSearchUrl(q));
+  }
+
+  function consumePendingLengthFilter() {
+    try {
+      var pending = sessionStorage.getItem('morphyouLengthFilter');
+      if (!pending) return;
+      sessionStorage.removeItem('morphyouLengthFilter');
+      state.lengthFilter = Filters.normalizeLengthFilter(pending);
+    } catch (err) {
+      state.lengthFilter = 'all';
+    }
   }
 
   function goWatch(url) {
@@ -288,21 +306,44 @@
     );
   }
 
+  function pinLengthOptions(selected) {
+    return PinsApi.LENGTH_FILTERS.map(function (id) {
+      var label = id === 'under5' ? 'Under 5m' : id === '5to20' ? '5–20m' : id === '20plus' ? '20m+' : 'All';
+      return '<option value="' + id + '"' + (selected === id ? ' selected' : '') + '>' + label + '</option>';
+    }).join('');
+  }
+
+  function pinEditorHtml() {
+    if (!state.pinEditor) return '';
+    var pin = state.pinEditor;
+    return (
+      '<form class="my-pin-editor" data-pin-form>' +
+      '<input name="label" maxlength="32" placeholder="Label" value="' + escapeHtml(pin.label || '') + '" />' +
+      '<input name="query" maxlength="120" placeholder="YouTube search query" value="' + escapeHtml(pin.query || '') + '" />' +
+      '<select name="minDurationFilter">' + pinLengthOptions(pin.minDurationFilter || 'all') + '</select>' +
+      '<button class="my-btn" type="submit">' + (pin.id ? 'Save' : 'Add') + '</button>' +
+      '<button class="my-btn" data-action="cancel-pin" type="button">Cancel</button>' +
+      '</form>'
+    );
+  }
+
   function pinsHtml() {
-    if (!state.pins.length) return '';
     return (
       '<div class="my-pins">' +
       state.pins.map(function (pin) {
         return (
           '<span class="my-pin">' +
-          '<button class="my-chip" data-action="run-pin" data-query="' + escapeHtml(pin) + '" type="button">' +
-          escapeHtml(pin) +
+          '<button class="my-chip" data-action="run-pin" data-pin-id="' + escapeHtml(pin.id) + '" type="button">' +
+          escapeHtml(pin.label) +
           '</button>' +
-          '<button class="my-pin-remove" data-action="remove-pin" data-query="' + escapeHtml(pin) + '" type="button" aria-label="Remove pin">×</button>' +
+          '<button class="my-pin-edit" data-action="edit-pin" data-pin-id="' + escapeHtml(pin.id) + '" type="button" aria-label="Edit pin">Edit</button>' +
+          '<button class="my-pin-remove" data-action="remove-pin" data-pin-id="' + escapeHtml(pin.id) + '" type="button" aria-label="Remove pin">×</button>' +
           '</span>'
         );
       }).join('') +
-      '</div>'
+      '<button class="my-chip" data-action="add-pin" type="button">+ Add</button>' +
+      '</div>' +
+      pinEditorHtml()
     );
   }
 
@@ -357,7 +398,7 @@
       return cardHtml(video);
     }).join('');
     var pinned = state.pins.some(function (pin) {
-      return pin.toLowerCase() === String(state.query || '').toLowerCase();
+      return String(pin.query || '').toLowerCase() === String(state.query || '').toLowerCase();
     });
     root.innerHTML =
       topBarHtml() +
@@ -783,6 +824,7 @@
       if (state.mode === 'home') {
         renderHome();
       } else if (state.mode === 'results') {
+        consumePendingLengthFilter();
         parseResults();
         renderResults();
         scheduleParse();
@@ -917,15 +959,35 @@
       state.channelsOpen = false;
     } else if (action === 'run-pin') {
       event.preventDefault();
-      goSearch(actionEl.getAttribute('data-query'));
+      pinsStore.get(actionEl.getAttribute('data-pin-id')).then(function (pin) {
+        if (pin) goSearch(pin.query, pin.minDurationFilter);
+      });
     } else if (action === 'remove-pin') {
       event.preventDefault();
-      pinsStore.remove(actionEl.getAttribute('data-query')).then(function () {
+      pinsStore.remove(actionEl.getAttribute('data-pin-id')).then(function () {
+        state.pinEditor = null;
         return render();
       });
+    } else if (action === 'edit-pin') {
+      event.preventDefault();
+      pinsStore.get(actionEl.getAttribute('data-pin-id')).then(function (pin) {
+        state.pinEditor = pin;
+        return render();
+      });
+    } else if (action === 'add-pin') {
+      event.preventDefault();
+      state.pinEditor = { id: '', label: '', query: '', minDurationFilter: 'all' };
+      render();
+    } else if (action === 'cancel-pin') {
+      event.preventDefault();
+      state.pinEditor = null;
+      render();
     } else if (action === 'pin-search') {
       event.preventDefault();
-      pinsStore.toggle(state.query).then(function (result) {
+      pinsStore.toggle(state.query, {
+        label: state.query,
+        minDurationFilter: PinsApi.normalizeLengthFilter(state.lengthFilter)
+      }).then(function (result) {
         showToast(result.pinned ? 'Search pinned' : 'Pin removed');
         return render();
       });
@@ -981,6 +1043,20 @@
       var field = form.querySelector('input[name="category"]');
       library.createCategory(field && field.value).then(function (created) {
         state.libraryFilter = created;
+        return render();
+      });
+    } else if (form.matches('[data-pin-form]')) {
+      event.preventDefault();
+      var label = form.querySelector('[name="label"]').value;
+      var query = form.querySelector('[name="query"]').value;
+      var minDurationFilter = form.querySelector('[name="minDurationFilter"]').value;
+      var editingId = state.pinEditor && state.pinEditor.id;
+      var save = editingId
+        ? pinsStore.update(editingId, { label: label, query: query, minDurationFilter: minDurationFilter })
+        : pinsStore.add({ label: label, query: query, minDurationFilter: minDurationFilter });
+      save.then(function () {
+        state.pinEditor = null;
+        showToast(editingId ? 'Pin updated' : 'Pin added');
         return render();
       });
     } else if (form.matches('[data-channel-form]')) {

@@ -9,13 +9,25 @@ const DEFAULT_SETTINGS = {
 };
 
 chrome.runtime.onInstalled.addListener(async function () {
-  const current = await chrome.storage.local.get(['morphyouSettings', 'morphyouLibrary']);
+  const current = await chrome.storage.local.get(['morphyouSettings', 'morphyouLibrary', 'morphyouPins']);
   if (!current.morphyouSettings) {
     await chrome.storage.local.set({ morphyouSettings: DEFAULT_SETTINGS });
   }
   if (!current.morphyouLibrary) {
     await chrome.storage.local.set({
       morphyouLibrary: { videos: [], categories: ['Saved'] }
+    });
+  }
+  if (!current.morphyouPins) {
+    await chrome.storage.local.set({
+      morphyouPins: {
+        seeded: true,
+        pins: [
+          { id: 'pin-ai-movies', label: 'AI Movies', query: 'AI movies OR AI short film', minDurationFilter: 'all' },
+          { id: 'pin-ai-longform', label: 'AI Long-Form', query: 'AI documentary OR AI deep dive', minDurationFilter: '20plus' },
+          { id: 'pin-music', label: 'Music', query: 'music', minDurationFilter: 'all' }
+        ]
+      }
     });
   }
 });

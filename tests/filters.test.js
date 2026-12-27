@@ -21,6 +21,7 @@ describe('length and date filters', function () {
     assert.deepEqual(Filters.filterVideos(videos, { length: 'under5' }).map((v) => v.id), ['a']);
     assert.deepEqual(Filters.filterVideos(videos, { length: '5to20' }).map((v) => v.id), ['b']);
     assert.deepEqual(Filters.filterVideos(videos, { length: 'over20' }).map((v) => v.id), ['c']);
+    assert.deepEqual(Filters.filterVideos(videos, { length: '20plus' }).map((v) => v.id), ['c']);
   });
 
   it('filters by recency text', function () {
