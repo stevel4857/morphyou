@@ -18,8 +18,13 @@ html.morphyou-on {
 }
 
 html.morphyou-on,
-html.morphyou-on body {
+html.morphyou-on body,
+html.morphyou-on ytd-app,
+html.morphyou-on #content,
+html.morphyou-on #page-manager,
+html.morphyou-on ytd-page-manager {
   background: var(--my-bg) !important;
+  background-color: #0f0f0f !important;
 }
 
 html.morphyou-ready.morphyou-on[data-morphyou-mode="home"] ytd-app,
@@ -34,6 +39,8 @@ html.morphyou-ready.morphyou-on[data-morphyou-mode="results"] ytd-app {
 
 html.morphyou-ready.morphyou-on[data-morphyou-mode="watch"] ytd-app {
   opacity: 1 !important;
+  min-height: 100vh !important;
+  background: #0f0f0f !important;
 }
 
 html.morphyou-on[data-morphyou-mode="watch"] #masthead-container,
@@ -60,8 +67,12 @@ html.morphyou-on[data-morphyou-mode="watch"]:not(.morphyou-comments) ytd-item-se
 }
 
 html.morphyou-on[data-morphyou-mode="watch"],
-html.morphyou-on[data-morphyou-mode="watch"] body {
+html.morphyou-on[data-morphyou-mode="watch"] body,
+html.morphyou-on[data-morphyou-mode="watch"] ytd-app {
   overflow-x: hidden !important;
+  max-width: 100% !important;
+  min-height: 100% !important;
+  background: #0f0f0f !important;
 }
 
 html.morphyou-on[data-morphyou-mode="watch"] ytd-watch-flexy {
@@ -74,9 +85,11 @@ html.morphyou-on[data-morphyou-mode="watch"] #primary,
 html.morphyou-on[data-morphyou-mode="watch"] #primary-inner,
 html.morphyou-on[data-morphyou-mode="watch"] #below,
 html.morphyou-on[data-morphyou-mode="watch"] ytd-watch-metadata,
+html.morphyou-on[data-morphyou-mode="watch"] #description,
 html.morphyou-on[data-morphyou-mode="watch"] #player-container-outer,
 html.morphyou-on[data-morphyou-mode="watch"] #player-container-inner,
-html.morphyou-on[data-morphyou-mode="watch"] #player-container {
+html.morphyou-on[data-morphyou-mode="watch"] #player-container,
+html.morphyou-on[data-morphyou-mode="watch"] #shopping-timely-shelf {
   min-width: 0 !important;
   max-width: 100% !important;
   box-sizing: border-box !important;

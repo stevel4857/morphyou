@@ -117,8 +117,6 @@ class MainActivity : ComponentActivity() {
             ) { _, message, sourceOrigin, isMainFrame, replyProxy ->
                 bridge.handleMessage(message.data, sourceOrigin?.toString(), isMainFrame, replyProxy)
             }
-        } else {
-            view.addJavascriptInterface(bridge, "MorphYouNative")
         }
         view.webViewClient = object : WebViewClient() {
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {

@@ -2,7 +2,7 @@
 
 MorphYou is a calm, Google-style, search-first YouTube experience. The algorithmic home feed stays hidden until you search, results render in a clean dark grid, and saved videos stay on your device.
 
-Version: **1.1.1**
+Version: **1.1.2**
 
 MorphYou is a separate product from MorphX.
 
@@ -67,7 +67,7 @@ Existing Chrome library data stays in the browser. Import replaces the library, 
 npm run package
 ```
 
-This writes `dist/morphyou-chrome-1.1.1.zip` with a pure Node script.
+This writes `dist/morphyou-chrome-1.1.2.zip` with a pure Node script.
 
 ## Tests
 

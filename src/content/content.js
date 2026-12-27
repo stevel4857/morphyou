@@ -560,6 +560,13 @@
     var bar = root && root.querySelector('.my-topbar, .my-watch-bar');
     var height = bar ? Math.ceil(bar.getBoundingClientRect().height) : 64;
     document.documentElement.style.setProperty('--my-topbar', height + 'px');
+    if (typeof requestAnimationFrame === 'function') {
+      requestAnimationFrame(function () {
+        var nextBar = root && root.querySelector('.my-topbar, .my-watch-bar');
+        var nextHeight = nextBar ? Math.ceil(nextBar.getBoundingClientRect().height) : 64;
+        document.documentElement.style.setProperty('--my-topbar', nextHeight + 'px');
+      });
+    }
   }
 
   function renderWatch() {
@@ -791,10 +798,16 @@
     if (expand) expand.click();
   }
 
-  function visibleTranscriptButtons() {
-    return Array.prototype.filter.call(document.querySelectorAll('button'), function (el) {
-      return isVisibleControl(el) && /show transcript|open transcript/i.test(transcriptControlLabel(el));
+  function transcriptButtons() {
+    var nodes = document.querySelectorAll('button, ytd-button-renderer button, yt-button-shape button, tp-yt-paper-button');
+    var visible = [];
+    var hidden = [];
+    Array.prototype.forEach.call(nodes, function (el) {
+      if (!/show transcript|open transcript/i.test(transcriptControlLabel(el))) return;
+      if (isVisibleControl(el)) visible.push(el);
+      else hidden.push(el);
     });
+    return visible.concat(hidden);
   }
 
   function closeYouTubeTranscriptPanel() {
@@ -809,15 +822,11 @@
     if (lines.length) return lines;
     expandWatchDescription();
     await new Promise(function (resolve) { setTimeout(resolve, 700); });
-    var buttons = visibleTranscriptButtons();
+    var buttons = transcriptButtons();
     if (!buttons.length) {
       expandWatchDescription();
       await new Promise(function (resolve) { setTimeout(resolve, 700); });
-      buttons = visibleTranscriptButtons();
-    }
-    if (!buttons.length) {
-      var fallback = findTranscriptButton();
-      if (fallback) buttons = [fallback];
+      buttons = transcriptButtons();
     }
     for (var b = 0; b < buttons.length; b++) {
       buttons[b].click();
@@ -1059,11 +1068,13 @@
       state.query = Url.getSearchQuery(location.href);
       if (state.libraryOpen) {
         await renderLibrary();
+        syncTopbarOffset();
         return;
       }
       if (state.channelsOpen) {
         await loadChannelFeeds();
         await renderChannels();
+        syncTopbarOffset();
         return;
       }
       if (state.mode === 'home') {
