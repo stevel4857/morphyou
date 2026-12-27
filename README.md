@@ -69,7 +69,7 @@ MorphYou makes no tracking or analytics requests. Saved videos, categories, pins
 
 ```
 manifest.json
-icons/                  SVG source plus 16/48/128 PNGs
+icons/                  Split Lens SVG/512 source plus 16/48/128 PNGs
 src/content/            Early hide CSS, MorphYou UI, page logic
 src/lib/                URL, parse, library, and settings helpers
 src/popup/              Enable toggle and quick links

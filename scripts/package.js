@@ -13,6 +13,8 @@ const OUTFILE = path.join(DIST, 'morphyou-chrome-' + VERSION + '.zip');
 const INCLUDE = [
   'manifest.json',
   'icons/icon.svg',
+  'icons/logo.svg',
+  'icons/logo-512.png',
   'icons/icon16.png',
   'icons/icon48.png',
   'icons/icon128.png',

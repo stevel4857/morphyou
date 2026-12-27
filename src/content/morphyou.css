@@ -146,10 +146,16 @@ html.morphyou-on.morphyou-fullscreen #morphyou-root .my-watch-bar {
   margin-bottom: 28px;
 }
 
-.my-logo {
+.my-logo,
+.my-logo svg {
   width: 72px;
   height: 72px;
   display: block;
+}
+
+.my-logo svg,
+.my-brand-btn svg {
+  border-radius: 16px;
 }
 
 .my-wordmark {

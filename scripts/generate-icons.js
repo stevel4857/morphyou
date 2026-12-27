@@ -7,6 +7,7 @@ const zlib = require('zlib');
 
 const ROOT = path.resolve(__dirname, '..');
 const OUT_DIR = path.join(ROOT, 'icons');
+const SOURCE = path.join(OUT_DIR, 'logo-512.png');
 
 function crc32(buf) {
   let crc = 0xffffffff;
@@ -49,169 +50,128 @@ function encodePng(width, height, rgba) {
   ]);
 }
 
-function mix(dst, src) {
-  const srcA = src[3] / 255;
-  const dstA = dst[3] / 255;
-  const outA = srcA + dstA * (1 - srcA);
-  if (outA <= 0) return [0, 0, 0, 0];
-  return [
-    Math.round((src[0] * srcA + dst[0] * dstA * (1 - srcA)) / outA),
-    Math.round((src[1] * srcA + dst[1] * dstA * (1 - srcA)) / outA),
-    Math.round((src[2] * srcA + dst[2] * dstA * (1 - srcA)) / outA),
-    Math.round(outA * 255)
-  ];
+function paeth(a, b, c) {
+  const p = a + b - c;
+  const pa = Math.abs(p - a);
+  const pb = Math.abs(p - b);
+  const pc = Math.abs(p - c);
+  if (pa <= pb && pa <= pc) return a;
+  if (pb <= pc) return b;
+  return c;
 }
 
-function createCanvas(size) {
-  return { size: size, data: Buffer.alloc(size * size * 4) };
-}
-
-function setPixel(canvas, x, y, color) {
-  x = Math.round(x);
-  y = Math.round(y);
-  if (x < 0 || y < 0 || x >= canvas.size || y >= canvas.size) return;
-  const i = (y * canvas.size + x) * 4;
-  const next = mix(
-    [canvas.data[i], canvas.data[i + 1], canvas.data[i + 2], canvas.data[i + 3]],
-    color
-  );
-  canvas.data[i] = next[0];
-  canvas.data[i + 1] = next[1];
-  canvas.data[i + 2] = next[2];
-  canvas.data[i + 3] = next[3];
-}
-
-function cover(distance, width) {
-  return Math.max(0, Math.min(1, width - distance + 0.5));
-}
-
-function fillRoundedRect(canvas, radius, color) {
-  const size = canvas.size;
-  for (let y = 0; y < size; y++) {
-    for (let x = 0; x < size; x++) {
-      const px = x + 0.5;
-      const py = y + 0.5;
-      const cx = px < radius ? radius : px > size - radius ? size - radius : px;
-      const cy = py < radius ? radius : py > size - radius ? size - radius : py;
-      const dx = px - cx;
-      const dy = py - cy;
-      const dist = Math.hypot(dx, dy);
-      const inCorner = (px < radius || px > size - radius) && (py < radius || py > size - radius);
-      const alpha = inCorner ? cover(dist, radius) : 1;
-      if (alpha > 0) setPixel(canvas, x, y, [color[0], color[1], color[2], Math.round(alpha * 255)]);
+function decodePng(buf) {
+  if (buf.slice(0, 8).toString('hex') !== '89504e470d0a1a0a') {
+    throw new Error('Not a PNG');
+  }
+  let offset = 8;
+  let width = 0;
+  let height = 0;
+  let bitDepth = 0;
+  let colorType = 0;
+  const idat = [];
+  while (offset < buf.length) {
+    const length = buf.readUInt32BE(offset);
+    const type = buf.slice(offset + 4, offset + 8).toString('ascii');
+    const data = buf.slice(offset + 8, offset + 8 + length);
+    if (type === 'IHDR') {
+      width = data.readUInt32BE(0);
+      height = data.readUInt32BE(4);
+      bitDepth = data[8];
+      colorType = data[9];
+    } else if (type === 'IDAT') {
+      idat.push(data);
+    } else if (type === 'IEND') {
+      break;
     }
+    offset += 12 + length;
   }
-}
-
-function strokeCircle(canvas, cx, cy, radius, stroke, color) {
-  const size = canvas.size;
-  for (let y = 0; y < size; y++) {
-    for (let x = 0; x < size; x++) {
-      const d = Math.abs(Math.hypot(x + 0.5 - cx, y + 0.5 - cy) - radius);
-      const alpha = cover(d, stroke / 2);
-      if (alpha > 0) setPixel(canvas, x, y, [color[0], color[1], color[2], Math.round(alpha * 255)]);
+  if (bitDepth !== 8 || colorType !== 6) {
+    throw new Error('Expected 8-bit RGBA PNG');
+  }
+  const raw = zlib.inflateSync(Buffer.concat(idat));
+  const stride = width * 4;
+  const rgba = Buffer.alloc(width * height * 4);
+  let src = 0;
+  let prev = Buffer.alloc(stride);
+  for (let y = 0; y < height; y++) {
+    const filter = raw[src++];
+    const row = Buffer.from(raw.slice(src, src + stride));
+    src += stride;
+    for (let x = 0; x < stride; x++) {
+      const left = x >= 4 ? row[x - 4] : 0;
+      const up = prev[x];
+      const upLeft = x >= 4 ? prev[x - 4] : 0;
+      if (filter === 1) row[x] = (row[x] + left) & 255;
+      else if (filter === 2) row[x] = (row[x] + up) & 255;
+      else if (filter === 3) row[x] = (row[x] + Math.floor((left + up) / 2)) & 255;
+      else if (filter === 4) row[x] = (row[x] + paeth(left, up, upLeft)) & 255;
+      else if (filter !== 0) throw new Error('Unsupported PNG filter ' + filter);
     }
+    row.copy(rgba, y * stride);
+    prev = row;
   }
+  return { width: width, height: height, rgba: rgba };
 }
 
-function strokeLine(canvas, x0, y0, x1, y1, stroke, color) {
-  const size = canvas.size;
-  const vx = x1 - x0;
-  const vy = y1 - y0;
-  const len2 = vx * vx + vy * vy || 1;
-  for (let y = 0; y < size; y++) {
-    for (let x = 0; x < size; x++) {
-      const px = x + 0.5;
-      const py = y + 0.5;
-      let t = ((px - x0) * vx + (py - y0) * vy) / len2;
-      t = Math.max(0, Math.min(1, t));
-      const d = Math.hypot(px - (x0 + t * vx), py - (y0 + t * vy));
-      const alpha = cover(d, stroke / 2);
-      if (alpha > 0) setPixel(canvas, x, y, [color[0], color[1], color[2], Math.round(alpha * 255)]);
-    }
-  }
-}
-
-function fillTriangle(canvas, a, b, c, color) {
-  const minX = Math.floor(Math.min(a[0], b[0], c[0]));
-  const maxX = Math.ceil(Math.max(a[0], b[0], c[0]));
-  const minY = Math.floor(Math.min(a[1], b[1], c[1]));
-  const maxY = Math.ceil(Math.max(a[1], b[1], c[1]));
-
-  function edge(px, py, p0, p1) {
-    return (px - p1[0]) * (p0[1] - p1[1]) - (p0[0] - p1[0]) * (py - p1[1]);
-  }
-
-  for (let y = minY; y <= maxY; y++) {
-    for (let x = minX; x <= maxX; x++) {
-      let hits = 0;
-      for (let oy = 0; oy < 2; oy++) {
-        for (let ox = 0; ox < 2; ox++) {
-          const px = x + 0.25 + ox * 0.5;
-          const py = y + 0.25 + oy * 0.5;
-          const e1 = edge(px, py, a, b);
-          const e2 = edge(px, py, b, c);
-          const e3 = edge(px, py, c, a);
-          const hasNeg = e1 < 0 || e2 < 0 || e3 < 0;
-          const hasPos = e1 > 0 || e2 > 0 || e3 > 0;
-          if (!(hasNeg && hasPos)) hits++;
+function resizeArea(src, destSize) {
+  const out = Buffer.alloc(destSize * destSize * 4);
+  const scaleX = src.width / destSize;
+  const scaleY = src.height / destSize;
+  for (let y = 0; y < destSize; y++) {
+    const y0 = y * scaleY;
+    const y1 = (y + 1) * scaleY;
+    for (let x = 0; x < destSize; x++) {
+      const x0 = x * scaleX;
+      const x1 = (x + 1) * scaleX;
+      let r = 0;
+      let g = 0;
+      let b = 0;
+      let a = 0;
+      let w = 0;
+      const iy0 = Math.floor(y0);
+      const iy1 = Math.min(src.height - 1, Math.ceil(y1) - 1);
+      const ix0 = Math.floor(x0);
+      const ix1 = Math.min(src.width - 1, Math.ceil(x1) - 1);
+      for (let iy = iy0; iy <= iy1; iy++) {
+        const wy = Math.min(y1, iy + 1) - Math.max(y0, iy);
+        if (wy <= 0) continue;
+        for (let ix = ix0; ix <= ix1; ix++) {
+          const wx = Math.min(x1, ix + 1) - Math.max(x0, ix);
+          if (wx <= 0) continue;
+          const weight = wx * wy;
+          const i = (iy * src.width + ix) * 4;
+          const alpha = src.rgba[i + 3] / 255;
+          r += src.rgba[i] * alpha * weight;
+          g += src.rgba[i + 1] * alpha * weight;
+          b += src.rgba[i + 2] * alpha * weight;
+          a += src.rgba[i + 3] * weight;
+          w += weight;
         }
       }
-      if (hits) setPixel(canvas, x, y, [color[0], color[1], color[2], Math.round((hits / 4) * 255)]);
-    }
-  }
-}
-
-function downsample(src, factor) {
-  const size = src.size / factor;
-  const out = createCanvas(size);
-  for (let y = 0; y < size; y++) {
-    for (let x = 0; x < size; x++) {
-      let r = 0, g = 0, b = 0, a = 0;
-      for (let oy = 0; oy < factor; oy++) {
-        for (let ox = 0; ox < factor; ox++) {
-          const i = (((y * factor + oy) * src.size) + (x * factor + ox)) * 4;
-          r += src.data[i];
-          g += src.data[i + 1];
-          b += src.data[i + 2];
-          a += src.data[i + 3];
-        }
+      const o = (y * destSize + x) * 4;
+      const alpha = w ? a / w : 0;
+      out[o + 3] = Math.round(alpha);
+      if (alpha > 0) {
+        const premul = (a / 255) || 1;
+        out[o] = Math.round(r / premul);
+        out[o + 1] = Math.round(g / premul);
+        out[o + 2] = Math.round(b / premul);
       }
-      const n = factor * factor;
-      const i = (y * size + x) * 4;
-      out.data[i] = Math.round(r / n);
-      out.data[i + 1] = Math.round(g / n);
-      out.data[i + 2] = Math.round(b / n);
-      out.data[i + 3] = Math.round(a / n);
     }
   }
   return out;
 }
 
-function renderIcon(size) {
-  const factor = size <= 16 ? 8 : 4;
-  const canvas = createCanvas(size * factor);
-  const s = canvas.size;
-  fillRoundedRect(canvas, s * 0.22, [17, 19, 24]);
-  const stroke = Math.max(factor * 1.4, s * 0.0625);
-  strokeCircle(canvas, s * 0.4375, s * 0.4375, s * 0.203, stroke, [138, 180, 248]);
-  strokeLine(canvas, s * 0.594, s * 0.594, s * 0.797, s * 0.797, stroke, [138, 180, 248]);
-  fillTriangle(
-    canvas,
-    [s * 0.375, s * 0.348],
-    [s * 0.375, s * 0.527],
-    [s * 0.535, s * 0.4375],
-    [241, 243, 244]
-  );
-  const small = downsample(canvas, factor);
-  return encodePng(size, size, small.data);
-}
-
 function main() {
+  if (!fs.existsSync(SOURCE)) {
+    throw new Error('Missing icons/logo-512.png');
+  }
+  const src = decodePng(fs.readFileSync(SOURCE));
   fs.mkdirSync(OUT_DIR, { recursive: true });
   [16, 48, 128].forEach(function (size) {
     const file = path.join(OUT_DIR, 'icon' + size + '.png');
-    fs.writeFileSync(file, renderIcon(size));
+    fs.writeFileSync(file, encodePng(size, size, resizeArea(src, size)));
     console.log('Wrote', path.relative(ROOT, file));
   });
 }
