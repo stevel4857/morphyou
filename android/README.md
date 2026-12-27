@@ -30,6 +30,8 @@ Keep `morphyou-release.jks` and its passwords private. Then add these GitHub Act
 
 The Android workflow refuses to publish a debug-signed APK. After those secrets exist, CI builds a consistently signed `MorphYou-1.1.1.apk` that can be offered as a direct download and installed over later builds signed with the same key.
 
+Until those secrets exist, CI still produces a private test APK signed with a temporary keystore created on the runner. That test APK is not the website signing key, so a later consistently signed download will not install over it. Keep the `.jks` file and passwords private; do not commit them.
+
 Local release build:
 
 ```bash

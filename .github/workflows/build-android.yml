@@ -41,31 +41,56 @@ jobs:
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
 
-      - name: Decode release keystore
+      - name: Prepare signing keystore
         id: keystore
         env:
           MORPHYOU_ANDROID_KEYSTORE_BASE64: ${{ secrets.MORPHYOU_ANDROID_KEYSTORE_BASE64 }}
+          MORPHYOU_ANDROID_KEYSTORE_PASSWORD: ${{ secrets.MORPHYOU_ANDROID_KEYSTORE_PASSWORD }}
+          MORPHYOU_ANDROID_KEY_ALIAS: ${{ secrets.MORPHYOU_ANDROID_KEY_ALIAS }}
+          MORPHYOU_ANDROID_KEY_PASSWORD: ${{ secrets.MORPHYOU_ANDROID_KEY_PASSWORD }}
         run: |
-          if [ -z "$MORPHYOU_ANDROID_KEYSTORE_BASE64" ]; then
-            echo "Missing GitHub secret MORPHYOU_ANDROID_KEYSTORE_BASE64."
-            echo "Create a release keystore, keep the .jks private, and add these repository secrets:"
+          set -euo pipefail
+          if [ -n "$MORPHYOU_ANDROID_KEYSTORE_BASE64" ]; then
+            if [ -z "$MORPHYOU_ANDROID_KEYSTORE_PASSWORD" ] || [ -z "$MORPHYOU_ANDROID_KEY_ALIAS" ] || [ -z "$MORPHYOU_ANDROID_KEY_PASSWORD" ]; then
+              echo "MORPHYOU_ANDROID_KEYSTORE_BASE64 is set, but a password or alias secret is missing." >&2
+              echo "See android/README.md." >&2
+              exit 1
+            fi
+            echo "$MORPHYOU_ANDROID_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/morphyou-release.jks"
+            echo "file=$RUNNER_TEMP/morphyou-release.jks" >> "$GITHUB_OUTPUT"
+            echo "mode=release" >> "$GITHUB_OUTPUT"
+            echo "MORPHYOU_KEYSTORE_FILE=$RUNNER_TEMP/morphyou-release.jks" >> "$GITHUB_ENV"
+            echo "MORPHYOU_KEYSTORE_PASSWORD=$MORPHYOU_ANDROID_KEYSTORE_PASSWORD" >> "$GITHUB_ENV"
+            echo "MORPHYOU_KEY_ALIAS=$MORPHYOU_ANDROID_KEY_ALIAS" >> "$GITHUB_ENV"
+            echo "MORPHYOU_KEY_PASSWORD=$MORPHYOU_ANDROID_KEY_PASSWORD" >> "$GITHUB_ENV"
+          else
+            echo "Release signing secrets are not set. Building a CI test APK with a temporary keystore."
+            echo "Before offering website downloads, add these repository secrets:"
             echo "  MORPHYOU_ANDROID_KEYSTORE_BASE64"
             echo "  MORPHYOU_ANDROID_KEYSTORE_PASSWORD"
             echo "  MORPHYOU_ANDROID_KEY_ALIAS"
             echo "  MORPHYOU_ANDROID_KEY_PASSWORD"
             echo "See android/README.md."
-            exit 1
+            PASS="$(openssl rand -hex 16)"
+            keytool -genkeypair -noprompt \
+              -keystore "$RUNNER_TEMP/morphyou-ci.jks" \
+              -alias morphyou \
+              -keyalg RSA \
+              -keysize 2048 \
+              -validity 30 \
+              -storepass "$PASS" \
+              -keypass "$PASS" \
+              -dname "CN=MorphYou CI Test, OU=CI, O=MorphYou, C=US"
+            echo "file=$RUNNER_TEMP/morphyou-ci.jks" >> "$GITHUB_OUTPUT"
+            echo "mode=ci-test" >> "$GITHUB_OUTPUT"
+            echo "MORPHYOU_KEYSTORE_FILE=$RUNNER_TEMP/morphyou-ci.jks" >> "$GITHUB_ENV"
+            echo "MORPHYOU_KEYSTORE_PASSWORD=$PASS" >> "$GITHUB_ENV"
+            echo "MORPHYOU_KEY_ALIAS=morphyou" >> "$GITHUB_ENV"
+            echo "MORPHYOU_KEY_PASSWORD=$PASS" >> "$GITHUB_ENV"
           fi
-          echo "$MORPHYOU_ANDROID_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/morphyou-release.jks"
-          echo "file=$RUNNER_TEMP/morphyou-release.jks" >> "$GITHUB_OUTPUT"
 
       - name: Test and build
         working-directory: android
-        env:
-          MORPHYOU_KEYSTORE_FILE: ${{ steps.keystore.outputs.file }}
-          MORPHYOU_KEYSTORE_PASSWORD: ${{ secrets.MORPHYOU_ANDROID_KEYSTORE_PASSWORD }}
-          MORPHYOU_KEY_ALIAS: ${{ secrets.MORPHYOU_ANDROID_KEY_ALIAS }}
-          MORPHYOU_KEY_PASSWORD: ${{ secrets.MORPHYOU_ANDROID_KEY_PASSWORD }}
         run: |
           chmod +x ./gradlew
           ./gradlew test assembleRelease --stacktrace

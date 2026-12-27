@@ -30,6 +30,14 @@ const page = `<!DOCTYPE html>
 </body>
 </html>`;
 
+const watchdog = setTimeout(function () {
+  console.error('Trusted Types runner timed out');
+  app.exit(1);
+}, 20000);
+
+app.commandLine.appendSwitch('disable-gpu');
+app.commandLine.appendSwitch('disable-dev-shm-usage');
+
 app.whenReady().then(async function () {
   const server = http.createServer(function (_req, res) {
     res.writeHead(200, {
@@ -50,12 +58,15 @@ app.whenReady().then(async function () {
   server.close();
   if (title !== 'trusted-types-ok' || String(html).indexOf('my-home') === -1) {
     console.error('Trusted Types render failed:', title, html);
+    clearTimeout(watchdog);
     app.exit(1);
     return;
   }
   console.log('trusted-types-ok');
+  clearTimeout(watchdog);
   app.exit(0);
 }).catch(function (err) {
   console.error(err);
+  clearTimeout(watchdog);
   app.exit(1);
 });
