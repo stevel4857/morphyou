@@ -215,6 +215,19 @@
     return lines;
   }
 
+  function transcriptFailureNote(statuses) {
+    const codes = (statuses || []).map(Number).filter(function (code) {
+      return Number.isFinite(code) && code > 0;
+    });
+    if (codes.indexOf(429) !== -1) {
+      return 'YouTube is limiting caption requests right now. Try the transcript again in a bit.';
+    }
+    if (codes.indexOf(403) !== -1) {
+      return 'YouTube blocked this caption request. The transcript is unavailable until YouTube allows it again.';
+    }
+    return 'Captions were found, but the transcript could not be read.';
+  }
+
   function looksLikeCaptionError(payload) {
     const source = String(payload || '').toLowerCase();
     if (!source) return false;
@@ -309,6 +322,7 @@
     parseSrv3Transcript: parseSrv3Transcript,
     parseVttTranscript: parseVttTranscript,
     parseTranscriptPayload: parseTranscriptPayload,
-    looksLikeCaptionError: looksLikeCaptionError
+    looksLikeCaptionError: looksLikeCaptionError,
+    transcriptFailureNote: transcriptFailureNote
   };
 });

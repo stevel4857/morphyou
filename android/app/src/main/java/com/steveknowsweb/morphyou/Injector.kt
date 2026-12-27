@@ -41,6 +41,35 @@ object Injector {
         return """
             (function(){
               window.morphyouApp = { platform: 'android' };
+              if (window.MorphYouNativeHost && typeof window.MorphYouNativeHost.postMessage === 'function' && !window.MorphYouNative) {
+                var pending = {};
+                var seq = 0;
+                window.MorphYouNativeHost.onmessage = function (event) {
+                  var data = event && event.data;
+                  if (typeof data === 'string') {
+                    try { data = JSON.parse(data); } catch (err) { return; }
+                  }
+                  if (!data || !pending[data.id]) return;
+                  var waiter = pending[data.id];
+                  delete pending[data.id];
+                  waiter(data);
+                };
+                function call(method, payload) {
+                  return new Promise(function (resolve, reject) {
+                    var id = String(++seq);
+                    pending[id] = function (data) {
+                      if (data && data.error) reject(new Error(data.error));
+                      else resolve(data ? data.result : null);
+                    };
+                    window.MorphYouNativeHost.postMessage(JSON.stringify({ id: id, method: method, payload: payload }));
+                  });
+                }
+                window.MorphYouNative = {
+                  storageGet: function (keysJson) { return call('storageGet', keysJson); },
+                  storageSet: function (itemsJson) { return call('storageSet', itemsJson); },
+                  signIn: function () { return call('signIn', null); }
+                };
+              }
               if (window.MorphYouChromeShim && window.MorphYouChromeShim.install) window.MorphYouChromeShim.install();
             })();
         """.trimIndent()

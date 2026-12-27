@@ -62,4 +62,13 @@ describe('chapters and transcript helpers', function () {
     assert.deepEqual(Captions.parseTranscriptPayload(blocked), []);
     assert.deepEqual(Captions.parseSrv3Transcript(blocked), []);
   });
+
+  it('explains caption rate limits and blocked requests', function () {
+    assert.match(Captions.transcriptFailureNote([429, 200]), /limiting caption requests/);
+    assert.match(Captions.transcriptFailureNote([403]), /blocked this caption request/);
+    assert.equal(
+      Captions.transcriptFailureNote([500]),
+      'Captions were found, but the transcript could not be read.'
+    );
+  });
 });

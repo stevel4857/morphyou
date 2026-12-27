@@ -31,6 +31,24 @@ object NavigationPolicy {
         return host == "youtube.com" || host.endsWith(".youtube.com") || host == "youtu.be"
     }
 
+    fun isYouTubeOrigin(origin: String?): Boolean {
+        if (origin.isNullOrBlank()) return false
+        return try {
+            val uri = URI(origin)
+            val scheme = uri.scheme?.lowercase().orEmpty()
+            scheme == "https" && isYouTube(origin)
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    val youtubeMessageOrigins = setOf(
+        "https://www.youtube.com",
+        "https://youtube.com",
+        "https://m.youtube.com",
+        "https://music.youtube.com"
+    )
+
     fun shouldInject(url: String?): Boolean = isYouTube(url)
 
     fun isSafeExternalUrl(url: String?): Boolean {

@@ -11,6 +11,9 @@ class NavigationPolicyTest {
         assertTrue(NavigationPolicy.shouldAllowInApp(NavigationPolicy.SIGN_IN_URL))
         assertTrue(NavigationPolicy.shouldInject("https://www.youtube.com/watch?v=f8FHas1dmt8"))
         assertFalse(NavigationPolicy.shouldInject("https://accounts.google.com/ServiceLogin"))
+        assertTrue(NavigationPolicy.isYouTubeOrigin("https://www.youtube.com"))
+        assertFalse(NavigationPolicy.isYouTubeOrigin("https://accounts.google.com"))
+        assertFalse(NavigationPolicy.isYouTubeOrigin("http://www.youtube.com"))
     }
 
     @Test

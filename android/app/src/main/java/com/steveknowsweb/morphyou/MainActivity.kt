@@ -24,6 +24,8 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import androidx.webkit.WebViewCompat
+import androidx.webkit.WebViewFeature
 import java.io.File
 
 class MainActivity : ComponentActivity() {
@@ -104,10 +106,20 @@ class MainActivity : ComponentActivity() {
         view.settings.loadWithOverviewMode = true
         view.settings.setSupportMultipleWindows(false)
         view.settings.javaScriptCanOpenWindowsAutomatically = true
-        view.addJavascriptInterface(
-            MorphYouJsBridge(store, { currentUrl }) { runOnUiThread { webView.loadUrl(NavigationPolicy.SIGN_IN_URL) } },
-            "MorphYouNative"
-        )
+        val bridge = MorphYouJsBridge(store, { currentUrl }) {
+            runOnUiThread { webView.loadUrl(NavigationPolicy.SIGN_IN_URL) }
+        }
+        if (WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) {
+            WebViewCompat.addWebMessageListener(
+                view,
+                "MorphYouNativeHost",
+                NavigationPolicy.youtubeMessageOrigins
+            ) { _, message, sourceOrigin, isMainFrame, replyProxy ->
+                bridge.handleMessage(message.data, sourceOrigin?.toString(), isMainFrame, replyProxy)
+            }
+        } else {
+            view.addJavascriptInterface(bridge, "MorphYouNative")
+        }
         view.webViewClient = object : WebViewClient() {
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
                 val target = request.url?.toString().orEmpty()
@@ -182,6 +194,9 @@ class MainActivity : ComponentActivity() {
             Injector.scripts.forEach { name ->
                 val source = Injector.readAsset(assets, name)
                 view.evaluateJavascript(source, null)
+                if (name == "src/lib/chrome-shim.js") {
+                    view.evaluateJavascript(Injector.bootstrap(), null)
+                }
             }
             view.evaluateJavascript(Injector.bootstrap(), null)
         }

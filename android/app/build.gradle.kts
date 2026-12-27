@@ -45,10 +45,6 @@ android {
             val releaseSigning = signingConfigs.getByName("release")
             if (releaseSigning.storeFile?.isFile == true) {
                 signingConfig = releaseSigning
-            } else {
-                throw GradleException(
-                    "Release builds need MORPHYOU_KEYSTORE_FILE, MORPHYOU_KEYSTORE_PASSWORD, MORPHYOU_KEY_ALIAS, and MORPHYOU_KEY_PASSWORD. See android/README.md."
-                )
             }
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
@@ -103,6 +99,17 @@ androidComponents {
             sourceIcon.set(iconPng)
         }
         variant.sources.res?.addGeneratedSourceDirectory(icons, GenerateLauncherIconsTask::getOutputDirectory)
+    }
+}
+
+gradle.taskGraph.whenReady {
+    val releasing = allTasks.any { task ->
+        task.name == "assembleRelease" || task.name == "packageRelease" || task.name == "bundleRelease"
+    }
+    if (releasing && releaseKeystorePath == null) {
+        throw GradleException(
+            "Release builds need MORPHYOU_KEYSTORE_FILE, MORPHYOU_KEYSTORE_PASSWORD, MORPHYOU_KEY_ALIAS, and MORPHYOU_KEY_PASSWORD. See android/README.md."
+        )
     }
 }
 

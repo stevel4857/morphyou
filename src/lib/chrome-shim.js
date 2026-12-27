@@ -52,16 +52,49 @@
     };
   }
 
+  function installAndroidHost() {
+    if (!root.MorphYouNativeHost || typeof root.MorphYouNativeHost.postMessage !== 'function') return;
+    if (root.MorphYouNative && typeof root.MorphYouNative.storageGet === 'function') return;
+    const pending = {};
+    let seq = 0;
+    root.MorphYouNativeHost.onmessage = function (event) {
+      let data = event && event.data;
+      if (typeof data === 'string') {
+        try { data = JSON.parse(data); } catch (err) { return; }
+      }
+      if (!data || !pending[data.id]) return;
+      const waiter = pending[data.id];
+      delete pending[data.id];
+      waiter(data);
+    };
+    function call(method, payload) {
+      return new Promise(function (resolve, reject) {
+        const id = String(++seq);
+        pending[id] = function (data) {
+          if (data && data.error) reject(new Error(data.error));
+          else resolve(data ? data.result : null);
+        };
+        root.MorphYouNativeHost.postMessage(JSON.stringify({ id: id, method: method, payload: payload }));
+      });
+    }
+    root.MorphYouNative = {
+      storageGet: function (keysJson) { return call('storageGet', keysJson); },
+      storageSet: function (itemsJson) { return call('storageSet', itemsJson); },
+      signIn: function () { return call('signIn', null); }
+    };
+  }
+
   function nativeBackend() {
+    installAndroidHost();
     const nativeBridge = root.MorphYouNative;
     if (nativeBridge && typeof nativeBridge.storageGet === 'function') {
       return {
         async get(keys) {
-          const raw = nativeBridge.storageGet(typeof keys === 'string' ? keys : JSON.stringify(keys == null ? null : keys));
+          const raw = await Promise.resolve(nativeBridge.storageGet(typeof keys === 'string' ? keys : JSON.stringify(keys == null ? null : keys)));
           return raw ? JSON.parse(raw) : {};
         },
         async set(items) {
-          nativeBridge.storageSet(JSON.stringify(items || {}));
+          await Promise.resolve(nativeBridge.storageSet(JSON.stringify(items || {})));
         }
       };
     }
@@ -86,6 +119,7 @@
     const ready = local && typeof local.get === 'function' && typeof local.set === 'function';
     const nativeReady = Boolean(
       (root.MorphYouNative && typeof root.MorphYouNative.storageGet === 'function') ||
+      (root.MorphYouNativeHost && typeof root.MorphYouNativeHost.postMessage === 'function') ||
       (root.morphyouDesktop && typeof root.morphyouDesktop.storageGet === 'function')
     );
     if (ready && chrome.storage.onChanged && typeof chrome.storage.onChanged.addListener === 'function' && (!nativeReady || chrome.__morphyouNativeBound)) {

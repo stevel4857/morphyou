@@ -290,7 +290,7 @@
   }
 
   function isAppShell() {
-    return Boolean(globalThis.morphyouDesktop || globalThis.MorphYouNative || globalThis.morphyouApp);
+    return Boolean(globalThis.morphyouDesktop || globalThis.MorphYouNative || globalThis.MorphYouNativeHost || globalThis.morphyouApp);
   }
 
   function cardHtml(video, options) {
@@ -556,6 +556,12 @@
     );
   }
 
+  function syncTopbarOffset() {
+    var bar = root && root.querySelector('.my-topbar, .my-watch-bar');
+    var height = bar ? Math.ceil(bar.getBoundingClientRect().height) : 64;
+    document.documentElement.style.setProperty('--my-topbar', height + 'px');
+  }
+
   function renderWatch() {
     ensureRoot();
     var video = state.watchMeta;
@@ -567,6 +573,7 @@
     }) + drawerHtml());
     applyWatchTitle();
     bindWatchPlayback();
+    syncTopbarOffset();
   }
 
   function applyWatchTitle() {
@@ -700,12 +707,14 @@
     return tracks;
   }
 
-  async function fetchTranscriptForTrack(track) {
+  async function fetchTranscriptForTrack(track, statuses) {
     var urls = Captions.captionFetchUrls(track);
     for (var i = 0; i < urls.length; i++) {
       try {
         var response = await fetch(urls[i], { credentials: 'include' });
+        if (statuses) statuses.push(response.status);
         var payload = await response.text();
+        if (!response.ok || !String(payload || '').trim()) continue;
         var lines = Captions.parseTranscriptPayload(payload);
         if (lines.length) return lines;
       } catch (err) {
@@ -732,6 +741,17 @@
   }
 
   function transcriptFromDom() {
+    var modern = Array.prototype.map.call(document.querySelectorAll('transcript-segment-view-model'), function (el) {
+      var timeEl = el.querySelector('.ytwTranscriptSegmentViewModelTimestamp');
+      var textEl = el.querySelector('[role="text"], .ytAttributedStringHost');
+      return {
+        start: Captions.timestampToSeconds(timeEl ? timeEl.textContent : '0:00'),
+        text: (textEl ? textEl.textContent : '').trim()
+      };
+    }).filter(function (line) {
+      return Boolean(line.text);
+    });
+    if (modern.length) return modern;
     return Array.prototype.map.call(document.querySelectorAll('ytd-transcript-segment-renderer'), function (el) {
       var timeEl = el.querySelector('.segment-timestamp, [class*="timestamp"]');
       var textEl = el.querySelector('.segment-text, yt-formatted-string');
@@ -742,6 +762,76 @@
     }).filter(function (line) {
       return Boolean(line.text);
     });
+  }
+
+  function transcriptControlLabel(el) {
+    return String((el && (el.getAttribute('aria-label') || el.innerText || el.textContent)) || '').replace(/\s+/g, ' ').trim();
+  }
+
+  function isVisibleControl(el) {
+    if (!el || !el.getBoundingClientRect) return false;
+    var box = el.getBoundingClientRect();
+    return box.width > 0 && box.height > 0;
+  }
+
+  function findTranscriptButton() {
+    var nodes = document.querySelectorAll('button, ytd-button-renderer, yt-button-shape, tp-yt-paper-button, a');
+    var hiddenMatch = null;
+    for (var i = 0; i < nodes.length; i++) {
+      var label = transcriptControlLabel(nodes[i]);
+      if (!/show transcript|open transcript/i.test(label)) continue;
+      if (isVisibleControl(nodes[i])) return nodes[i];
+      if (!hiddenMatch) hiddenMatch = nodes[i];
+    }
+    return hiddenMatch || document.querySelector('ytd-video-description-transcript-section-renderer button, [target-id="engagement-panel-searchable-transcript"] button');
+  }
+
+  function expandWatchDescription() {
+    var expand = document.querySelector('ytd-text-inline-expander #expand, tp-yt-paper-button#expand, #description-inline-expander #expand, #expand');
+    if (expand) expand.click();
+  }
+
+  function visibleTranscriptButtons() {
+    return Array.prototype.filter.call(document.querySelectorAll('button'), function (el) {
+      return isVisibleControl(el) && /show transcript|open transcript/i.test(transcriptControlLabel(el));
+    });
+  }
+
+  function closeYouTubeTranscriptPanel() {
+    var panel = document.querySelector('ytd-engagement-panel-section-list-renderer[target-id="engagement-panel-searchable-transcript"]');
+    if (!panel) return;
+    var close = panel.querySelector('#visibility-button button, button[aria-label*="Close" i], #close-button button');
+    if (close) close.click();
+  }
+
+  async function transcriptFromYouTubePanel() {
+    var lines = transcriptFromDom();
+    if (lines.length) return lines;
+    expandWatchDescription();
+    await new Promise(function (resolve) { setTimeout(resolve, 700); });
+    var buttons = visibleTranscriptButtons();
+    if (!buttons.length) {
+      expandWatchDescription();
+      await new Promise(function (resolve) { setTimeout(resolve, 700); });
+      buttons = visibleTranscriptButtons();
+    }
+    if (!buttons.length) {
+      var fallback = findTranscriptButton();
+      if (fallback) buttons = [fallback];
+    }
+    for (var b = 0; b < buttons.length; b++) {
+      buttons[b].click();
+      for (var i = 0; i < 20; i++) {
+        await new Promise(function (resolve) { setTimeout(resolve, 300); });
+        lines = transcriptFromDom();
+        if (lines.length) {
+          closeYouTubeTranscriptPanel();
+          return lines;
+        }
+      }
+    }
+    closeYouTubeTranscriptPanel();
+    return [];
   }
 
   async function loadWatchNotes() {
@@ -756,10 +846,12 @@
 
     var tracks = captionTracksFromPage();
     var track = Captions.pickCaptionTrack(tracks, 'en');
+    var statuses = [];
     if (!track) {
       try {
         var videoId = Url.getVideoId(location.href);
         var listResponse = await fetch('https://www.youtube.com/api/timedtext?type=list&v=' + encodeURIComponent(videoId), { credentials: 'include' });
+        statuses.push(listResponse.status);
         var listXml = await listResponse.text();
         var langMatch = listXml.match(/lang_code="([^"]+)"/);
         if (langMatch) {
@@ -773,16 +865,24 @@
         track = null;
       }
     }
-    if (!track) {
-      state.transcriptNote = 'No captions are available for this video.';
+    if (track) {
+      var ordered = [track].concat(tracks.filter(function (item) { return item !== track; }));
+      for (var i = 0; i < ordered.length; i++) {
+        state.transcript = await fetchTranscriptForTrack(ordered[i], statuses);
+        if (state.transcript.length) return;
+      }
+    }
+
+    state.transcript = await transcriptFromYouTubePanel();
+    if (state.transcript.length) return;
+
+    if (!track && !findTranscriptButton()) {
+      state.transcriptNote = statuses.indexOf(429) !== -1 || statuses.indexOf(403) !== -1
+        ? Captions.transcriptFailureNote(statuses)
+        : 'No captions are available for this video.';
       return;
     }
-    var ordered = [track].concat(tracks.filter(function (item) { return item !== track; }));
-    for (var i = 0; i < ordered.length; i++) {
-      state.transcript = await fetchTranscriptForTrack(ordered[i]);
-      if (state.transcript.length) return;
-    }
-    state.transcriptNote = 'Captions were found, but the transcript could not be read.';
+    state.transcriptNote = Captions.transcriptFailureNote(statuses);
   }
 
   async function exportLibraryFile() {
@@ -819,7 +919,7 @@
       return;
     }
     if (globalThis.MorphYouNative && typeof globalThis.MorphYouNative.signIn === 'function') {
-      globalThis.MorphYouNative.signIn();
+      Promise.resolve(globalThis.MorphYouNative.signIn()).catch(function () {});
       return;
     }
     location.assign('https://accounts.google.com/ServiceLogin?service=youtube&continue=' + encodeURIComponent('https://www.youtube.com/'));
@@ -984,6 +1084,7 @@
         ensureRoot();
         Html.setHtml(root, topBarHtml());
       }
+      syncTopbarOffset();
     } finally {
       state.rendering = false;
     }
@@ -1357,6 +1458,9 @@
     });
     window.addEventListener('popstate', onNavigate);
     window.addEventListener('hashchange', onNavigate);
+    window.addEventListener('resize', function () {
+      if (isActive()) syncTopbarOffset();
+    });
 
     var observer = new MutationObserver(function (mutations) {
       if (!isActive()) return;
