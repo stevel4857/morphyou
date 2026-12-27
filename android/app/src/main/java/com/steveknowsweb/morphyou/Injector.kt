@@ -18,6 +18,7 @@ object Injector {
         "src/lib/captions.js",
         "src/lib/clickbait.js",
         "src/lib/backup.js",
+        "src/lib/html.js",
         "src/content/content.js"
     )
 

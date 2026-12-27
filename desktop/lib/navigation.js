@@ -53,12 +53,25 @@ function shouldInjectContent(url) {
   }
 }
 
+function isSafeExternalUrl(url) {
+  try {
+    const parsed = new URL(url);
+    return parsed.protocol === 'https:' || parsed.protocol === 'http:';
+  } catch (err) {
+    return false;
+  }
+}
+
 function decideNavigation(url) {
   if (!url || url === 'about:blank') return 'allow';
   if (url.startsWith('https://') || url.startsWith('http://')) {
     return hostAllowed(hostnameOf(url)) ? 'allow' : 'external';
   }
   return 'deny';
+}
+
+function canUseStorage(url) {
+  return isYouTubeUrl(url);
 }
 
 function decideWindowOpen(url) {
@@ -77,5 +90,7 @@ module.exports = {
   isGoogleAuthUrl,
   shouldInjectContent,
   decideNavigation,
-  decideWindowOpen
+  decideWindowOpen,
+  isSafeExternalUrl,
+  canUseStorage
 };

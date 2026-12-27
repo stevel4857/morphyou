@@ -12,8 +12,9 @@
   var Captions = globalThis.MorphYouCaptions;
   var Clickbait = globalThis.MorphYouClickbait;
   var BackupApi = globalThis.MorphYouBackup;
+  var Html = globalThis.MorphYouHtml;
 
-  if (!Url || !Parse || !LibraryApi || !SettingsApi || !PinsApi || !Filters || !PlaybackApi || !ChannelsApi || !Captions || !Clickbait) return;
+  if (!Url || !Parse || !LibraryApi || !SettingsApi || !PinsApi || !Filters || !PlaybackApi || !ChannelsApi || !Captions || !Clickbait || !Html) return;
   if (globalThis.__morphyouContentLoaded) return;
   globalThis.__morphyouContentLoaded = true;
 
@@ -391,7 +392,7 @@
 
   function renderHome() {
     ensureRoot();
-    root.innerHTML =
+    Html.setHtml(root,
       '<section class="my-home">' +
       '<div class="my-brand">' +
       '<div class="my-logo">' + logoSvg() + '</div>' +
@@ -410,7 +411,7 @@
       '<div class="my-footer">' +
       '<button class="my-toggle" data-action="original" type="button">Original YouTube</button>' +
       '</div>' +
-      '</section>';
+      '</section>');
     focusHomeSearch();
   }
 
@@ -423,7 +424,7 @@
     var pinned = state.pins.some(function (pin) {
       return String(pin.query || '').toLowerCase() === String(state.query || '').toLowerCase();
     });
-    root.innerHTML =
+    Html.setHtml(root,
       topBarHtml() +
       '<section class="my-results">' +
       '<div class="my-results-body">' +
@@ -441,7 +442,7 @@
         ? '<div class="my-grid">' + cards + '</div>'
         : '<div class="my-empty-state">' + (state.results.length ? 'No videos match these filters.' : 'Looking for videos…') + '</div>') +
       '</div>' +
-      '</section>';
+      '</section>');
     bindResultsScroll();
   }
 
@@ -457,7 +458,7 @@
     var cards = videos.map(function (video) {
       return cardHtml(video, { library: true });
     }).join('');
-    root.innerHTML =
+    Html.setHtml(root,
       topBarHtml() +
       '<section class="my-library">' +
       '<div class="my-library-body">' +
@@ -488,7 +489,7 @@
         ? '<div class="my-grid">' + cards + '</div>'
         : '<div class="my-empty-state">Nothing saved here yet. Save a video from search or playback.</div>') +
       '</div>' +
-      '</section>';
+      '</section>');
   }
 
   async function renderChannels() {
@@ -504,7 +505,7 @@
     var cards = state.channelVideos.map(function (video) {
       return cardHtml(video);
     }).join('');
-    root.innerHTML =
+    Html.setHtml(root,
       topBarHtml() +
       '<section class="my-library">' +
       '<div class="my-library-body">' +
@@ -524,7 +525,7 @@
         ? '<div class="my-grid">' + cards + '</div>'
         : '<div class="my-empty-state">Add a channel to see its latest uploads here.</div>') +
       '</div>' +
-      '</section>';
+      '</section>');
   }
 
   function drawerHtml() {
@@ -559,11 +560,11 @@
     ensureRoot();
     var video = state.watchMeta;
     var saved = video && state.savedIds[video.id];
-    root.innerHTML = topBarHtml({
+    Html.setHtml(root, topBarHtml({
       watch: true,
       back: true,
       saved: saved
-    }) + drawerHtml();
+    }) + drawerHtml());
     applyWatchTitle();
     bindWatchPlayback();
   }
@@ -596,17 +597,62 @@
     });
   }
 
+  function firstText(selectors) {
+    for (var i = 0; i < selectors.length; i++) {
+      var nodes = document.querySelectorAll(selectors[i]);
+      for (var j = 0; j < nodes.length; j++) {
+        var text = String(nodes[j].textContent || '').replace(/\s+/g, ' ').trim();
+        if (text) return { text: text, node: nodes[j] };
+      }
+    }
+    return { text: '', node: null };
+  }
+
+  function metaContent(selector) {
+    var el = document.querySelector(selector);
+    return el ? String(el.getAttribute('content') || '').trim() : '';
+  }
+
+  function playerDetailsFromPage() {
+    try {
+      if (globalThis.ytInitialPlayerResponse && globalThis.ytInitialPlayerResponse.videoDetails) {
+        return globalThis.ytInitialPlayerResponse.videoDetails;
+      }
+    } catch (err) {
+      // Isolated extension worlds cannot read page JS variables.
+    }
+    return Parse.videoDetailsFromHtml(pageScriptText(), Url.getVideoId(location.href));
+  }
+
   function currentWatchMeta() {
     var id = Url.getVideoId(location.href);
     if (!id) return null;
-    var titleEl = document.querySelector('h1.ytd-watch-metadata yt-formatted-string, h1 yt-formatted-string, h1.title, h1');
-    var channelEl = document.querySelector('ytd-channel-name a, #owner #channel-name a, ytd-video-owner-renderer a, #channel-name a');
+    var titleHit = firstText([
+      'h1.ytd-watch-metadata yt-formatted-string',
+      'h1 yt-formatted-string',
+      'h1.ytd-watch-metadata',
+      '#title h1',
+      'h1.title',
+      'yt-formatted-string.ytd-watch-metadata'
+    ]);
+    var channelHit = firstText([
+      'ytd-channel-name a',
+      '#owner #channel-name a',
+      'ytd-video-owner-renderer a',
+      '#channel-name a',
+      '#upload-info #channel-name a',
+      'yt-formatted-string.ytd-channel-name a'
+    ]);
+    var details = playerDetailsFromPage() || {};
     var durationEl = document.querySelector('.ytp-time-duration');
+    var title = titleHit.text || details.title || metaContent('meta[name="title"]') || metaContent('meta[property="og:title"]') || document.title.replace(/ - YouTube$/, '');
+    var channel = channelHit.text || details.author || metaContent('link[itemprop="name"]') || '';
+    var channelUrl = channelHit.node ? channelHit.node.getAttribute('href') : (details.channelId ? '/channel/' + details.channelId : '');
     return Parse.normalizeVideo({
       id: id,
-      title: titleEl ? titleEl.textContent : document.title.replace(/ - YouTube$/, ''),
-      channel: channelEl ? channelEl.textContent : '',
-      channelUrl: channelEl ? channelEl.getAttribute('href') : '',
+      title: title,
+      channel: channel,
+      channelUrl: channelUrl,
       duration: durationEl ? durationEl.textContent : '',
       thumbnail: Url.thumbnailFor(id),
       url: Url.buildWatchUrl(id)
@@ -936,7 +982,7 @@
         armSleepWatcher();
       } else {
         ensureRoot();
-        root.innerHTML = topBarHtml();
+        Html.setHtml(root, topBarHtml());
       }
     } finally {
       state.rendering = false;

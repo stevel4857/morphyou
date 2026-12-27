@@ -34,6 +34,7 @@ class MainActivity : ComponentActivity() {
     private var fileCallback: ValueCallback<Array<Uri>>? = null
     private val store by lazy { MorphYouStore(File(filesDir, "morphyou-storage.json")) }
     private var shellReady = false
+    @Volatile private var currentUrl: String = NavigationPolicy.HOME_URL
 
     private val pickFile = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         val callback = fileCallback
@@ -104,22 +105,24 @@ class MainActivity : ComponentActivity() {
         view.settings.setSupportMultipleWindows(false)
         view.settings.javaScriptCanOpenWindowsAutomatically = true
         view.addJavascriptInterface(
-            MorphYouJsBridge(store) { runOnUiThread { webView.loadUrl(NavigationPolicy.SIGN_IN_URL) } },
+            MorphYouJsBridge(store, { currentUrl }) { runOnUiThread { webView.loadUrl(NavigationPolicy.SIGN_IN_URL) } },
             "MorphYouNative"
         )
         view.webViewClient = object : WebViewClient() {
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
                 val target = request.url?.toString().orEmpty()
                 if (NavigationPolicy.shouldAllowInApp(target)) return false
-                openExternal(target)
+                if (NavigationPolicy.isSafeExternalUrl(target)) openExternal(target)
                 return true
             }
 
             override fun onPageStarted(view: WebView, url: String?, favicon: Bitmap?) {
+                currentUrl = url.orEmpty()
                 inject(view, url)
             }
 
             override fun onPageFinished(view: WebView, url: String?) {
+                currentUrl = url.orEmpty()
                 inject(view, url)
             }
         }
@@ -237,6 +240,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun openExternal(url: String) {
+        if (!NavigationPolicy.isSafeExternalUrl(url)) return
         try {
             startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
         } catch (_: Exception) {

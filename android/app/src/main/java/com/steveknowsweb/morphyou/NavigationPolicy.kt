@@ -33,6 +33,16 @@ object NavigationPolicy {
 
     fun shouldInject(url: String?): Boolean = isYouTube(url)
 
+    fun isSafeExternalUrl(url: String?): Boolean {
+        if (url.isNullOrBlank()) return false
+        return try {
+            val scheme = URI(url).scheme?.lowercase().orEmpty()
+            scheme == "https" || scheme == "http"
+        } catch (_: Exception) {
+            false
+        }
+    }
+
     fun shouldAllowInApp(url: String?): Boolean {
         if (url.isNullOrBlank() || url == "about:blank") return true
         return try {

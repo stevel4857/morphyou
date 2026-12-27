@@ -6,16 +6,40 @@ Standalone MorphYou app. It opens YouTube in a WebView, injects the same MorphYo
 - App name: **MorphYou**
 - Installs alongside MorphX / X Video Tube
 
-## Build a private test APK
+## Direct-download signing
+
+Debug certificates change between machines and are not suitable for website downloads. Release APKs must be signed with one private keystore that stays off this public repository.
+
+Create the keystore once, on a machine you control:
 
 ```bash
+keytool -genkeypair -v \
+  -keystore morphyou-release.jks \
+  -alias morphyou \
+  -keyalg RSA \
+  -keysize 2048 \
+  -validity 10000
+```
+
+Keep `morphyou-release.jks` and its passwords private. Then add these GitHub Actions secrets on `stevel4857/morphyou`:
+
+- `MORPHYOU_ANDROID_KEYSTORE_BASE64` — `base64 -w 0 morphyou-release.jks`
+- `MORPHYOU_ANDROID_KEYSTORE_PASSWORD` — the keystore password
+- `MORPHYOU_ANDROID_KEY_ALIAS` — `morphyou`
+- `MORPHYOU_ANDROID_KEY_PASSWORD` — the key password
+
+The Android workflow refuses to publish a debug-signed APK. After those secrets exist, CI builds a consistently signed `MorphYou-1.1.1.apk` that can be offered as a direct download and installed over later builds signed with the same key.
+
+Local release build:
+
+```bash
+export MORPHYOU_KEYSTORE_FILE=/absolute/path/to/morphyou-release.jks
+export MORPHYOU_KEYSTORE_PASSWORD=...
+export MORPHYOU_KEY_ALIAS=morphyou
+export MORPHYOU_KEY_PASSWORD=...
 cd android
 ./gradlew test assembleRelease
 ```
-
-The APK is written to `app/build/outputs/apk/release/MorphYou-1.1.0.apk`.
-
-This version does not include ad blocking, video downloading, or plugins.
 
 ## Back and fullscreen
 

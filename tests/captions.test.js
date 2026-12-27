@@ -55,4 +55,11 @@ describe('chapters and transcript helpers', function () {
       [{ start: 1, text: 'Prefixed' }]
     );
   });
+
+  it('does not treat a YouTube automated-queries page as a transcript', function () {
+    const blocked = '<html><body><p>Sorry, YouTube is blocking automated queries from your network. Please sign in to confirm you are not a bot.</p></body></html>';
+    assert.equal(Captions.looksLikeCaptionError(blocked), true);
+    assert.deepEqual(Captions.parseTranscriptPayload(blocked), []);
+    assert.deepEqual(Captions.parseSrv3Transcript(blocked), []);
+  });
 });

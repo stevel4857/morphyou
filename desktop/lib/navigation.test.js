@@ -16,5 +16,13 @@ describe('MorphYou desktop navigation', function () {
   it('sends unrelated sites to the system browser', function () {
     assert.equal(Navigation.decideNavigation('https://example.com/'), 'external');
     assert.equal(Navigation.decideNavigation('javascript:alert(1)'), 'deny');
+    assert.equal(Navigation.decideNavigation('intent://scan/#Intent;end'), 'deny');
+  });
+
+  it('allows MorphYou storage only on YouTube pages', function () {
+    assert.equal(Navigation.canUseStorage('https://www.youtube.com/watch?v=f8FHas1dmt8'), true);
+    assert.equal(Navigation.canUseStorage('https://accounts.google.com/ServiceLogin'), false);
+    assert.equal(Navigation.isSafeExternalUrl('https://example.com/'), true);
+    assert.equal(Navigation.isSafeExternalUrl('intent://evil'), false);
   });
 });

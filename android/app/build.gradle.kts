@@ -7,6 +7,7 @@ plugins {
 
 val extensionRoot = rootProject.projectDir.parentFile
 val iconPng = extensionRoot.resolve("icons/icon128.png")
+val releaseKeystorePath = System.getenv("MORPHYOU_KEYSTORE_FILE")?.takeIf { it.isNotBlank() }
 
 android {
     namespace = "com.steveknowsweb.morphyou"
@@ -16,8 +17,22 @@ android {
         applicationId = "com.steveknowsweb.morphyou"
         minSdk = 26
         targetSdk = 35
-        versionCode = 110
-        versionName = "1.1.0"
+        versionCode = 111
+        versionName = "1.1.1"
+    }
+
+    signingConfigs {
+        create("release") {
+            if (releaseKeystorePath != null) {
+                storeFile = file(releaseKeystorePath)
+                storePassword = System.getenv("MORPHYOU_KEYSTORE_PASSWORD").orEmpty()
+                keyAlias = System.getenv("MORPHYOU_KEY_ALIAS").orEmpty().ifBlank { "morphyou" }
+                keyPassword = System.getenv("MORPHYOU_KEY_PASSWORD").orEmpty()
+                enableV1Signing = true
+                enableV2Signing = true
+                enableV3Signing = true
+            }
+        }
     }
 
     buildTypes {
@@ -27,7 +42,10 @@ android {
         release {
             isMinifyEnabled = false
             isShrinkResources = false
-            signingConfig = signingConfigs.getByName("debug")
+            val releaseSigning = signingConfigs.getByName("release")
+            if (releaseSigning.storeFile?.isFile == true) {
+                signingConfig = releaseSigning
+            }
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"

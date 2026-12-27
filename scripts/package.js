@@ -34,6 +34,7 @@ const INCLUDE = [
   'src/lib/captions.js',
   'src/lib/clickbait.js',
   'src/lib/backup.js',
+  'src/lib/html.js',
   'src/popup/popup.html',
   'src/popup/popup.css',
   'src/popup/popup.js'

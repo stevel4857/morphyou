@@ -16,6 +16,10 @@ class NavigationPolicyTest {
     @Test
     fun unrelatedHostsLeaveTheApp() {
         assertFalse(NavigationPolicy.shouldAllowInApp("https://example.com/"))
+        assertFalse(NavigationPolicy.shouldAllowInApp("intent://scan/#Intent;end"))
+        assertFalse(NavigationPolicy.isSafeExternalUrl("intent://scan/#Intent;end"))
+        assertFalse(NavigationPolicy.isSafeExternalUrl("javascript:alert(1)"))
+        assertTrue(NavigationPolicy.isSafeExternalUrl("https://example.com/"))
     }
 
     @Test

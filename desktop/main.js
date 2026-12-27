@@ -17,7 +17,9 @@ const {
   SIGN_IN_URL,
   decideNavigation,
   decideWindowOpen,
-  shouldInjectContent
+  shouldInjectContent,
+  canUseStorage,
+  isSafeExternalUrl
 } = require('./lib/navigation');
 const { getExtensionRoot, getWindowIcon } = require('./paths');
 
@@ -44,6 +46,11 @@ function boot() {
     if (!mainWindow || mainWindow.isDestroyed()) return;
     if (mainWindow.isMinimized()) mainWindow.restore();
     mainWindow.focus();
+  });
+
+  app.on('web-contents-created', (_event, contents) => {
+    attachGuards(contents);
+    scheduleInject(contents);
   });
 
   app.whenReady().then(start).catch((err) => {
@@ -85,8 +92,12 @@ async function start() {
   extensionRoot = getExtensionRoot(app.isPackaged);
   store = new MorphYouStore(path.join(app.getPath('userData'), 'morphyou-storage.json'));
 
-  ipcMain.handle('morphyou-storage-get', (_event, keys) => store.get(keys));
+  ipcMain.handle('morphyou-storage-get', (event, keys) => {
+    assertYouTubeSender(event);
+    return store.get(keys);
+  });
   ipcMain.handle('morphyou-storage-set', (event, items) => {
+    assertYouTubeSender(event);
     const changes = store.set(items);
     for (const win of BrowserWindow.getAllWindows()) {
       if (!win.isDestroyed() && win.webContents !== event.sender) {
@@ -95,7 +106,8 @@ async function start() {
     }
     return true;
   });
-  ipcMain.handle('morphyou-sign-in', () => {
+  ipcMain.handle('morphyou-sign-in', (event) => {
+    assertYouTubeSender(event);
     const win = ensureMain();
     win.loadURL(SIGN_IN_URL);
     return true;
@@ -123,7 +135,30 @@ async function start() {
   }
 }
 
+const guarded = new WeakSet();
+
+function senderUrl(event) {
+  try {
+    if (event.senderFrame && event.senderFrame.url) return event.senderFrame.url;
+  } catch (err) {
+    // Fall through to the webContents URL.
+  }
+  try {
+    return event.sender.getURL() || '';
+  } catch (err) {
+    return '';
+  }
+}
+
+function assertYouTubeSender(event) {
+  if (!canUseStorage(senderUrl(event))) {
+    throw new Error('MorphYou storage is only available on YouTube pages');
+  }
+}
+
 function attachGuards(contents) {
+  if (!contents || contents.isDestroyed() || guarded.has(contents)) return;
+  guarded.add(contents);
   const onNavigate = (event, url) => {
     const decision = decideNavigation(url);
     if (decision === 'allow') return;
@@ -152,7 +187,11 @@ function attachGuards(contents) {
   });
 }
 
+const injected = new WeakSet();
+
 function scheduleInject(contents) {
+  if (!contents || contents.isDestroyed() || injected.has(contents)) return;
+  injected.add(contents);
   const run = () => {
     if (!contents || contents.isDestroyed()) return;
     const url = contents.getURL() || '';
@@ -181,8 +220,6 @@ function createMainWindow() {
     webPreferences: webPreferences()
   });
   mainWindow = win;
-  attachGuards(win.webContents);
-  scheduleInject(win.webContents);
   win.webContents.on('did-finish-load', () => {
     win.webContents.insertCSS('html, body { background-color: #0f0f0f; }').catch(() => {});
   });
@@ -211,7 +248,7 @@ function ensureMain() {
 function openExternal(url) {
   try {
     const parsed = new URL(url);
-    if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') return;
+    if (!isSafeExternalUrl(parsed.href)) return;
     shell.openExternal(parsed.href);
   } catch (err) {
     console.error('MorphYou could not open external link:', err && err.message ? err.message : err);

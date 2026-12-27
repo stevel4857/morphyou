@@ -13,3 +13,6 @@ android/buildSrc/.gradle/
 android/buildSrc/build/
 android/local.properties
 android/.cxx/
+*.jks
+*.keystore
+keystore.properties

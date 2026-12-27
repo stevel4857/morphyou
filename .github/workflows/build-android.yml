@@ -41,11 +41,48 @@ jobs:
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
 
+      - name: Decode release keystore
+        id: keystore
+        env:
+          MORPHYOU_ANDROID_KEYSTORE_BASE64: ${{ secrets.MORPHYOU_ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          if [ -z "$MORPHYOU_ANDROID_KEYSTORE_BASE64" ]; then
+            echo "Missing GitHub secret MORPHYOU_ANDROID_KEYSTORE_BASE64."
+            echo "Create a release keystore, keep the .jks private, and add these repository secrets:"
+            echo "  MORPHYOU_ANDROID_KEYSTORE_BASE64"
+            echo "  MORPHYOU_ANDROID_KEYSTORE_PASSWORD"
+            echo "  MORPHYOU_ANDROID_KEY_ALIAS"
+            echo "  MORPHYOU_ANDROID_KEY_PASSWORD"
+            echo "See android/README.md."
+            exit 1
+          fi
+          echo "$MORPHYOU_ANDROID_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/morphyou-release.jks"
+          echo "file=$RUNNER_TEMP/morphyou-release.jks" >> "$GITHUB_OUTPUT"
+
       - name: Test and build
         working-directory: android
+        env:
+          MORPHYOU_KEYSTORE_FILE: ${{ steps.keystore.outputs.file }}
+          MORPHYOU_KEYSTORE_PASSWORD: ${{ secrets.MORPHYOU_ANDROID_KEYSTORE_PASSWORD }}
+          MORPHYOU_KEY_ALIAS: ${{ secrets.MORPHYOU_ANDROID_KEY_ALIAS }}
+          MORPHYOU_KEY_PASSWORD: ${{ secrets.MORPHYOU_ANDROID_KEY_PASSWORD }}
         run: |
           chmod +x ./gradlew
           ./gradlew test assembleRelease --stacktrace
+
+      - name: Verify the APK is signed
+        run: |
+          SDK="${ANDROID_SDK_ROOT:-$ANDROID_HOME}"
+          APKSIGNER="$(find "$SDK/build-tools" -name apksigner | sort | tail -1)"
+          test -n "$APKSIGNER"
+          APK="$(find android/app/build/outputs/apk/release -maxdepth 1 -type f -name 'MorphYou-*.apk' | head -n 1)"
+          test -n "$APK"
+          "$APKSIGNER" verify --verbose "$APK"
+          "$APKSIGNER" verify --print-certs "$APK" | tee /tmp/morphyou-apk-certs.txt
+          if grep -qi "CN=Android Debug" /tmp/morphyou-apk-certs.txt; then
+            echo "Release APK is still signed with the debug certificate." >&2
+            exit 1
+          fi
 
       - name: Upload APK
         uses: actions/upload-artifact@v4

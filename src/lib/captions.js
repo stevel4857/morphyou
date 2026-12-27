@@ -215,14 +215,28 @@
     return lines;
   }
 
+  function looksLikeCaptionError(payload) {
+    const source = String(payload || '').toLowerCase();
+    if (!source) return false;
+    return source.indexOf('automated queries') !== -1 ||
+      source.indexOf('unusual traffic') !== -1 ||
+      source.indexOf('sign in to confirm') !== -1 ||
+      source.indexOf('sorry, youtube') !== -1 ||
+      source.indexOf('our systems have detected') !== -1 ||
+      (source.indexOf('<html') !== -1 && source.indexOf('<timedtext') === -1 && source.indexOf('<transcript') === -1);
+  }
+
   function parseSrv3Transcript(xml) {
     const source = String(xml || '');
+    if (looksLikeCaptionError(source)) return [];
+    if (source.indexOf('<timedtext') === -1 && !/\bt="\d+"/.test(source)) return [];
     const lines = [];
     const re = /<p\b([^>]*)>([\s\S]*?)<\/p>/gi;
     let match;
     while ((match = re.exec(source))) {
       const attrs = match[1] || '';
       const startMatch = attrs.match(/\bt="([^"]+)"/);
+      if (!startMatch) continue;
       const text = decodeCaptionText(match[2]);
       if (!text) continue;
       const rawStart = Number(startMatch && startMatch[1]);
@@ -264,6 +278,7 @@
   function parseTranscriptPayload(payload) {
     const raw = typeof payload === 'string' ? stripJsonPrefix(payload) : payload;
     if (!raw) return [];
+    if (typeof raw === 'string' && looksLikeCaptionError(raw)) return [];
     if (typeof raw === 'object') return parseJson3Transcript(raw);
     if (raw.charAt(0) === '{') {
       try {
@@ -293,6 +308,7 @@
     parseXmlTranscript: parseXmlTranscript,
     parseSrv3Transcript: parseSrv3Transcript,
     parseVttTranscript: parseVttTranscript,
-    parseTranscriptPayload: parseTranscriptPayload
+    parseTranscriptPayload: parseTranscriptPayload,
+    looksLikeCaptionError: looksLikeCaptionError
   };
 });

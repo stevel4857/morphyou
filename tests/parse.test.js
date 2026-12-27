@@ -5,6 +5,14 @@ const assert = require('node:assert/strict');
 const Parse = require('../src/lib/parse.js');
 
 describe('result parsing and filtering helpers', function () {
+  it('reads watch-page title and channel from player JSON', function () {
+    const html = '{"videoDetails":{"videoId":"f8FHas1dmt8","title":"The Most Epic AI Short Film You\'ll See Today","author":"Theoretically Media","channelId":"UC1234567890123456789012"}}';
+    const details = Parse.videoDetailsFromHtml(html, 'f8FHas1dmt8');
+    assert.equal(details.title, "The Most Epic AI Short Film You'll See Today");
+    assert.equal(details.author, 'Theoretically Media');
+    assert.equal(details.channelId, 'UC1234567890123456789012');
+  });
+
   it('parses video ids from urls and raw ids', function () {
     assert.equal(Parse.parseVideoId('dQw4w9WgXcQ'), 'dQw4w9WgXcQ');
     assert.equal(Parse.parseVideoId('/watch?v=dQw4w9WgXcQ'), 'dQw4w9WgXcQ');
