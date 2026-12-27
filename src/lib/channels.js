@@ -223,11 +223,25 @@
       return before !== state.channels.length;
     }
 
+    async function replaceAll(channels) {
+      const state = {
+        channels: (channels || []).map(normalizeChannel)
+      };
+      await store.set(state);
+      return cloneState(state).channels;
+    }
+
+    async function getState() {
+      return cloneState(await store.get());
+    }
+
     return {
       list: list,
       has: has,
       add: add,
-      remove: remove
+      remove: remove,
+      replaceAll: replaceAll,
+      getState: getState
     };
   }
 

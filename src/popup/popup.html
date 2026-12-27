@@ -45,8 +45,16 @@
       <a id="channels-link" href="https://www.youtube.com/#morphyou=channels" target="_blank" rel="noreferrer">My Channels</a>
     </div>
 
-    <p class="meta">v1.0.0 · Saved locally in this browser</p>
+    <div class="backup">
+      <button id="export-backup" type="button">Export library</button>
+      <button id="import-backup" type="button">Import library</button>
+      <input id="import-file" type="file" accept="application/json,.json" hidden />
+    </div>
+    <p id="backup-status" class="meta"></p>
+
+    <p class="meta">v1.1.2 · Saved locally in this browser</p>
     <script src="../lib/settings.js"></script>
+    <script src="../lib/backup.js"></script>
     <script src="popup.js"></script>
   </body>
 </html>

@@ -244,6 +244,16 @@
       return readState();
     }
 
+    async function replaceState(next) {
+      const state = cloneState(next || defaultState());
+      state.seeded = true;
+      return write(state);
+    }
+
+    async function getState() {
+      return readState();
+    }
+
     return {
       list: list,
       get: get,
@@ -253,7 +263,9 @@
       update: update,
       remove: remove,
       toggle: toggle,
-      ensureSeeded: ensureSeeded
+      ensureSeeded: ensureSeeded,
+      replaceState: replaceState,
+      getState: getState
     };
   }
 

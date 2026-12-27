@@ -264,6 +264,40 @@
     return nodes;
   }
 
+  function decodeJsonString(value) {
+    try {
+      return JSON.parse('"' + String(value || '') + '"');
+    } catch (err) {
+      return String(value || '');
+    }
+  }
+
+  function videoDetailsFromHtml(html, videoId) {
+    const source = String(html || '');
+    const id = textOf(videoId);
+    const blockMatch = source.match(/"videoDetails"\s*:\s*\{[\s\S]*?"videoId"\s*:\s*"([\w-]{11})"[\s\S]*?\}/);
+    const block = blockMatch ? blockMatch[0] : source;
+    if (id && blockMatch && blockMatch[1] !== id && source.indexOf('"videoId":"' + id + '"') === -1) {
+      // Keep looking through the full page source below.
+    }
+    const titleMatch = (id
+      ? source.match(new RegExp('"videoId"\\s*:\\s*"' + id + '"[\\s\\S]{0,400}?"title"\\s*:\\s*"((?:\\\\.|[^"\\\\])*)"'))
+      : null) || block.match(/"title"\s*:\s*"((?:\\.|[^"\\])*)"/);
+    const authorMatch = (id
+      ? source.match(new RegExp('"videoId"\\s*:\\s*"' + id + '"[\\s\\S]{0,800}?"author"\\s*:\\s*"((?:\\\\.|[^"\\\\])*)"'))
+      : null) || source.match(/"author"\s*:\s*"((?:\\.|[^"\\])*)"/);
+    const channelMatch = source.match(/"channelId"\s*:\s*"(UC[\w-]{20,})"/);
+    const title = titleMatch ? textOf(decodeJsonString(titleMatch[1])) : '';
+    const author = authorMatch ? textOf(decodeJsonString(authorMatch[1])) : '';
+    if (!title && !author) return null;
+    return {
+      videoId: id || (blockMatch && blockMatch[1]) || '',
+      title: title,
+      author: author,
+      channelId: channelMatch ? channelMatch[1] : ''
+    };
+  }
+
   function extractSearchResults(root) {
     const nodes = collectResultNodes(root);
     return filterSearchResults(nodes.map(extractFromRenderer).filter(Boolean));
@@ -282,6 +316,7 @@
     filterSearchResults: filterSearchResults,
     extractFromRenderer: extractFromRenderer,
     collectResultNodes: collectResultNodes,
-    extractSearchResults: extractSearchResults
+    extractSearchResults: extractSearchResults,
+    videoDetailsFromHtml: videoDetailsFromHtml
   };
 });

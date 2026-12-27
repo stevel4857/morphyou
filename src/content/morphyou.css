@@ -18,8 +18,13 @@ html.morphyou-on {
 }
 
 html.morphyou-on,
-html.morphyou-on body {
+html.morphyou-on body,
+html.morphyou-on ytd-app,
+html.morphyou-on #content,
+html.morphyou-on #page-manager,
+html.morphyou-on ytd-page-manager {
   background: var(--my-bg) !important;
+  background-color: #0f0f0f !important;
 }
 
 html.morphyou-ready.morphyou-on[data-morphyou-mode="home"] ytd-app,
@@ -34,6 +39,8 @@ html.morphyou-ready.morphyou-on[data-morphyou-mode="results"] ytd-app {
 
 html.morphyou-ready.morphyou-on[data-morphyou-mode="watch"] ytd-app {
   opacity: 1 !important;
+  min-height: 100vh !important;
+  background: #0f0f0f !important;
 }
 
 html.morphyou-on[data-morphyou-mode="watch"] #masthead-container,
@@ -59,13 +66,38 @@ html.morphyou-on[data-morphyou-mode="watch"]:not(.morphyou-comments) ytd-item-se
   display: none !important;
 }
 
+html.morphyou-on[data-morphyou-mode="watch"],
+html.morphyou-on[data-morphyou-mode="watch"] body,
+html.morphyou-on[data-morphyou-mode="watch"] ytd-app {
+  overflow-x: hidden !important;
+  max-width: 100% !important;
+  min-height: 100% !important;
+  background: #0f0f0f !important;
+}
+
 html.morphyou-on[data-morphyou-mode="watch"] ytd-watch-flexy {
   padding-top: calc(var(--my-topbar) + 8px) !important;
+  max-width: 100% !important;
+}
+
+html.morphyou-on[data-morphyou-mode="watch"] #columns,
+html.morphyou-on[data-morphyou-mode="watch"] #primary,
+html.morphyou-on[data-morphyou-mode="watch"] #primary-inner,
+html.morphyou-on[data-morphyou-mode="watch"] #below,
+html.morphyou-on[data-morphyou-mode="watch"] ytd-watch-metadata,
+html.morphyou-on[data-morphyou-mode="watch"] #description,
+html.morphyou-on[data-morphyou-mode="watch"] #player-container-outer,
+html.morphyou-on[data-morphyou-mode="watch"] #player-container-inner,
+html.morphyou-on[data-morphyou-mode="watch"] #player-container,
+html.morphyou-on[data-morphyou-mode="watch"] #shopping-timely-shelf {
+  min-width: 0 !important;
+  max-width: 100% !important;
+  box-sizing: border-box !important;
 }
 
 html.morphyou-on[data-morphyou-mode="watch"] ytd-watch-flexy[theater] #primary,
 html.morphyou-on[data-morphyou-mode="watch"] ytd-watch-flexy #primary {
-  max-width: 1280px !important;
+  max-width: min(1280px, 100%) !important;
   margin-left: auto !important;
   margin-right: auto !important;
 }
@@ -357,9 +389,13 @@ html.morphyou-on.morphyou-fullscreen #morphyou-root .my-watch-bar {
 .my-top-actions {
   display: flex;
   align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
   gap: 8px;
   margin-left: auto;
-  flex: 0 0 auto;
+  flex: 1 1 auto;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .my-icon-btn {
@@ -391,7 +427,7 @@ html.morphyou-on.morphyou-fullscreen #morphyou-root .my-watch-bar {
 
 .my-results-body,
 .my-library-body {
-  padding: 84px 24px 40px;
+  padding: calc(var(--my-topbar, 64px) + 20px) 24px 40px;
   max-width: 1440px;
   margin: 0 auto;
 }
@@ -546,6 +582,10 @@ html.morphyou-on.morphyou-fullscreen #morphyou-root .my-watch-bar {
   padding: 8px 10px;
 }
 
+.my-file {
+  display: none;
+}
+
 .my-empty-state {
   padding: 64px 16px;
   text-align: center;
@@ -653,10 +693,10 @@ html.morphyou-on.morphyou-fullscreen #morphyou-root .my-watch-bar {
 
 .my-drawer {
   position: fixed;
-  top: 64px;
+  top: var(--my-topbar, 64px);
   right: 0;
   width: min(380px, 100%);
-  height: calc(100vh - 64px);
+  height: calc(100vh - var(--my-topbar, 64px));
   background: #161616;
   border-left: 1px solid rgba(255, 255, 255, 0.08);
   overflow: auto;
@@ -715,19 +755,47 @@ html.morphyou-fullscreen .my-drawer {
   }
 }
 
-@media (max-width: 1024px) {
-  .my-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+@media (max-width: 1280px) {
+  .my-topbar,
+  .my-watch-bar {
+    height: auto;
+    min-height: 64px;
+    flex-wrap: wrap;
+    align-items: center;
+    padding: 10px 12px;
+    row-gap: 8px;
+  }
+
+  .my-topbar .my-search,
+  .my-watch-bar .my-search {
+    order: 3;
+    flex: 1 1 100%;
+    width: 100%;
+    margin: 0;
   }
 
   .my-brand-btn strong {
     display: none;
+  }
+}
+
+@media (max-width: 1024px) {
+  .my-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
   .my-results-body,
   .my-library-body {
     padding-left: 16px;
     padding-right: 16px;
+  }
+
+  html.morphyou-on[data-morphyou-mode="watch"] ytd-watch-flexy #primary {
+    width: 100% !important;
+    margin-left: 0 !important;
+    margin-right: 0 !important;
+    padding-left: 12px !important;
+    padding-right: 12px !important;
   }
 }
 
@@ -736,28 +804,10 @@ html.morphyou-fullscreen .my-drawer {
     font-size: 34px;
   }
 
-  .my-topbar,
-  .my-watch-bar {
-    height: auto;
-    min-height: 64px;
-    flex-wrap: wrap;
-    padding: 10px 12px;
-  }
-
-  .my-topbar .my-search,
-  .my-watch-bar .my-search {
-    order: 3;
-    width: 100%;
-    margin: 0;
-  }
-
   .my-results-body,
   .my-library-body {
-    padding-top: 128px;
-  }
-
-  html.morphyou-on[data-morphyou-mode="watch"] ytd-watch-flexy {
-    padding-top: 120px !important;
+    padding-left: 16px;
+    padding-right: 16px;
   }
 }
 

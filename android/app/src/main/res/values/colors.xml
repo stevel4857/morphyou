@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="morphyou_bg">#0F0F0F</color>
+    <color name="morphyou_text">#F1F3F4</color>
+    <color name="morphyou_accent">#8AB4F8</color>
+    <color name="ic_launcher_background">#000000</color>
+</resources>

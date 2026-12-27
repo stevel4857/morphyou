@@ -11,8 +11,12 @@
   var ChannelsApi = globalThis.MorphYouChannels;
   var Captions = globalThis.MorphYouCaptions;
   var Clickbait = globalThis.MorphYouClickbait;
+  var BackupApi = globalThis.MorphYouBackup;
+  var Html = globalThis.MorphYouHtml;
 
-  if (!Url || !Parse || !LibraryApi || !SettingsApi || !PinsApi || !Filters || !PlaybackApi || !ChannelsApi || !Captions || !Clickbait) return;
+  if (!Url || !Parse || !LibraryApi || !SettingsApi || !PinsApi || !Filters || !PlaybackApi || !ChannelsApi || !Captions || !Clickbait || !Html) return;
+  if (globalThis.__morphyouContentLoaded) return;
+  globalThis.__morphyouContentLoaded = true;
 
   var library = LibraryApi.createLibrary(LibraryApi.createChromeStorage());
   var settingsStore = SettingsApi.createChromeSettings();
@@ -277,9 +281,16 @@
       (state.settings.deClickbait ? 'Calm titles on' : 'De-clickbait') +
       '</button>' +
       '<button class="my-icon-btn" data-action="original" type="button"><span class="my-label">Original YouTube</span><span class="my-label-short">YouTube</span></button>' +
+      (isAppShell()
+        ? '<button class="my-icon-btn" data-action="signin" type="button"><span class="my-label">Sign in</span><span class="my-label-short">Sign in</span></button>'
+        : '') +
       '</div>' +
       '</div>'
     );
+  }
+
+  function isAppShell() {
+    return Boolean(globalThis.morphyouDesktop || globalThis.MorphYouNative || globalThis.MorphYouNativeHost || globalThis.morphyouApp);
   }
 
   function cardHtml(video, options) {
@@ -381,7 +392,7 @@
 
   function renderHome() {
     ensureRoot();
-    root.innerHTML =
+    Html.setHtml(root,
       '<section class="my-home">' +
       '<div class="my-brand">' +
       '<div class="my-logo">' + logoSvg() + '</div>' +
@@ -395,11 +406,12 @@
       state.savedCount +
       '</span></button>' +
       '<button class="my-btn" data-action="channels" type="button">My Channels</button>' +
+      (isAppShell() ? '<button class="my-btn" data-action="signin" type="button">Sign in</button>' : '') +
       '</div>' +
       '<div class="my-footer">' +
       '<button class="my-toggle" data-action="original" type="button">Original YouTube</button>' +
       '</div>' +
-      '</section>';
+      '</section>');
     focusHomeSearch();
   }
 
@@ -412,7 +424,7 @@
     var pinned = state.pins.some(function (pin) {
       return String(pin.query || '').toLowerCase() === String(state.query || '').toLowerCase();
     });
-    root.innerHTML =
+    Html.setHtml(root,
       topBarHtml() +
       '<section class="my-results">' +
       '<div class="my-results-body">' +
@@ -430,7 +442,7 @@
         ? '<div class="my-grid">' + cards + '</div>'
         : '<div class="my-empty-state">' + (state.results.length ? 'No videos match these filters.' : 'Looking for videos…') + '</div>') +
       '</div>' +
-      '</section>';
+      '</section>');
     bindResultsScroll();
   }
 
@@ -446,7 +458,7 @@
     var cards = videos.map(function (video) {
       return cardHtml(video, { library: true });
     }).join('');
-    root.innerHTML =
+    Html.setHtml(root,
       topBarHtml() +
       '<section class="my-library">' +
       '<div class="my-library-body">' +
@@ -462,6 +474,9 @@
       (state.loopQueue ? 'Loop on' : 'Loop') +
       '</button>' +
       sleepSelectHtml() +
+      '<button class="my-btn" data-action="export-library" type="button">Export</button>' +
+      '<button class="my-btn" data-action="import-library" type="button">Import</button>' +
+      '<input class="my-file" data-import-file type="file" accept="application/json,.json" hidden />' +
       '<button class="my-btn" data-action="close-library" type="button">Close</button>' +
       '</div>' +
       '</div>' +
@@ -474,7 +489,7 @@
         ? '<div class="my-grid">' + cards + '</div>'
         : '<div class="my-empty-state">Nothing saved here yet. Save a video from search or playback.</div>') +
       '</div>' +
-      '</section>';
+      '</section>');
   }
 
   async function renderChannels() {
@@ -490,7 +505,7 @@
     var cards = state.channelVideos.map(function (video) {
       return cardHtml(video);
     }).join('');
-    root.innerHTML =
+    Html.setHtml(root,
       topBarHtml() +
       '<section class="my-library">' +
       '<div class="my-library-body">' +
@@ -510,7 +525,7 @@
         ? '<div class="my-grid">' + cards + '</div>'
         : '<div class="my-empty-state">Add a channel to see its latest uploads here.</div>') +
       '</div>' +
-      '</section>';
+      '</section>');
   }
 
   function drawerHtml() {
@@ -541,17 +556,31 @@
     );
   }
 
+  function syncTopbarOffset() {
+    var bar = root && root.querySelector('.my-topbar, .my-watch-bar');
+    var height = bar ? Math.ceil(bar.getBoundingClientRect().height) : 64;
+    document.documentElement.style.setProperty('--my-topbar', height + 'px');
+    if (typeof requestAnimationFrame === 'function') {
+      requestAnimationFrame(function () {
+        var nextBar = root && root.querySelector('.my-topbar, .my-watch-bar');
+        var nextHeight = nextBar ? Math.ceil(nextBar.getBoundingClientRect().height) : 64;
+        document.documentElement.style.setProperty('--my-topbar', nextHeight + 'px');
+      });
+    }
+  }
+
   function renderWatch() {
     ensureRoot();
     var video = state.watchMeta;
     var saved = video && state.savedIds[video.id];
-    root.innerHTML = topBarHtml({
+    Html.setHtml(root, topBarHtml({
       watch: true,
       back: true,
       saved: saved
-    }) + drawerHtml();
+    }) + drawerHtml());
     applyWatchTitle();
     bindWatchPlayback();
+    syncTopbarOffset();
   }
 
   function applyWatchTitle() {
@@ -582,17 +611,62 @@
     });
   }
 
+  function firstText(selectors) {
+    for (var i = 0; i < selectors.length; i++) {
+      var nodes = document.querySelectorAll(selectors[i]);
+      for (var j = 0; j < nodes.length; j++) {
+        var text = String(nodes[j].textContent || '').replace(/\s+/g, ' ').trim();
+        if (text) return { text: text, node: nodes[j] };
+      }
+    }
+    return { text: '', node: null };
+  }
+
+  function metaContent(selector) {
+    var el = document.querySelector(selector);
+    return el ? String(el.getAttribute('content') || '').trim() : '';
+  }
+
+  function playerDetailsFromPage() {
+    try {
+      if (globalThis.ytInitialPlayerResponse && globalThis.ytInitialPlayerResponse.videoDetails) {
+        return globalThis.ytInitialPlayerResponse.videoDetails;
+      }
+    } catch (err) {
+      // Isolated extension worlds cannot read page JS variables.
+    }
+    return Parse.videoDetailsFromHtml(pageScriptText(), Url.getVideoId(location.href));
+  }
+
   function currentWatchMeta() {
     var id = Url.getVideoId(location.href);
     if (!id) return null;
-    var titleEl = document.querySelector('h1.ytd-watch-metadata yt-formatted-string, h1 yt-formatted-string, h1.title, h1');
-    var channelEl = document.querySelector('ytd-channel-name a, #owner #channel-name a, ytd-video-owner-renderer a, #channel-name a');
+    var titleHit = firstText([
+      'h1.ytd-watch-metadata yt-formatted-string',
+      'h1 yt-formatted-string',
+      'h1.ytd-watch-metadata',
+      '#title h1',
+      'h1.title',
+      'yt-formatted-string.ytd-watch-metadata'
+    ]);
+    var channelHit = firstText([
+      'ytd-channel-name a',
+      '#owner #channel-name a',
+      'ytd-video-owner-renderer a',
+      '#channel-name a',
+      '#upload-info #channel-name a',
+      'yt-formatted-string.ytd-channel-name a'
+    ]);
+    var details = playerDetailsFromPage() || {};
     var durationEl = document.querySelector('.ytp-time-duration');
+    var title = titleHit.text || details.title || metaContent('meta[name="title"]') || metaContent('meta[property="og:title"]') || document.title.replace(/ - YouTube$/, '');
+    var channel = channelHit.text || details.author || metaContent('link[itemprop="name"]') || '';
+    var channelUrl = channelHit.node ? channelHit.node.getAttribute('href') : (details.channelId ? '/channel/' + details.channelId : '');
     return Parse.normalizeVideo({
       id: id,
-      title: titleEl ? titleEl.textContent : document.title.replace(/ - YouTube$/, ''),
-      channel: channelEl ? channelEl.textContent : '',
-      channelUrl: channelEl ? channelEl.getAttribute('href') : '',
+      title: title,
+      channel: channel,
+      channelUrl: channelUrl,
       duration: durationEl ? durationEl.textContent : '',
       thumbnail: Url.thumbnailFor(id),
       url: Url.buildWatchUrl(id)
@@ -622,6 +696,41 @@
     }).join('\n') + '\n' + document.documentElement.innerHTML;
   }
 
+  function captionTracksFromPage() {
+    var tracks = Captions.parseCaptionTracksFromHtml(pageScriptText());
+    if (tracks.length) return tracks;
+    try {
+      var player = globalThis.ytInitialPlayerResponse;
+      tracks = Captions.parseCaptionTracksFromPlayer(player);
+      if (tracks.length) return tracks;
+    } catch (err) {
+      tracks = [];
+    }
+    var html = pageScriptText();
+    var marker = html.indexOf('ytInitialPlayerResponse');
+    if (marker !== -1) {
+      tracks = Captions.parseCaptionTracksFromHtml(html.slice(marker, marker + 250000));
+    }
+    return tracks;
+  }
+
+  async function fetchTranscriptForTrack(track, statuses) {
+    var urls = Captions.captionFetchUrls(track);
+    for (var i = 0; i < urls.length; i++) {
+      try {
+        var response = await fetch(urls[i], { credentials: 'include' });
+        if (statuses) statuses.push(response.status);
+        var payload = await response.text();
+        if (!response.ok || !String(payload || '').trim()) continue;
+        var lines = Captions.parseTranscriptPayload(payload);
+        if (lines.length) return lines;
+      } catch (err) {
+        // Try the next caption format.
+      }
+    }
+    return [];
+  }
+
   function chaptersFromPage() {
     var markers = Array.prototype.map.call(document.querySelectorAll('ytd-macro-markers-list-item-renderer'), function (el) {
       return el.innerText || '';
@@ -639,6 +748,17 @@
   }
 
   function transcriptFromDom() {
+    var modern = Array.prototype.map.call(document.querySelectorAll('transcript-segment-view-model'), function (el) {
+      var timeEl = el.querySelector('.ytwTranscriptSegmentViewModelTimestamp');
+      var textEl = el.querySelector('[role="text"], .ytAttributedStringHost');
+      return {
+        start: Captions.timestampToSeconds(timeEl ? timeEl.textContent : '0:00'),
+        text: (textEl ? textEl.textContent : '').trim()
+      };
+    }).filter(function (line) {
+      return Boolean(line.text);
+    });
+    if (modern.length) return modern;
     return Array.prototype.map.call(document.querySelectorAll('ytd-transcript-segment-renderer'), function (el) {
       var timeEl = el.querySelector('.segment-timestamp, [class*="timestamp"]');
       var textEl = el.querySelector('.segment-text, yt-formatted-string');
@@ -651,6 +771,78 @@
     });
   }
 
+  function transcriptControlLabel(el) {
+    return String((el && (el.getAttribute('aria-label') || el.innerText || el.textContent)) || '').replace(/\s+/g, ' ').trim();
+  }
+
+  function isVisibleControl(el) {
+    if (!el || !el.getBoundingClientRect) return false;
+    var box = el.getBoundingClientRect();
+    return box.width > 0 && box.height > 0;
+  }
+
+  function findTranscriptButton() {
+    var nodes = document.querySelectorAll('button, ytd-button-renderer, yt-button-shape, tp-yt-paper-button, a');
+    var hiddenMatch = null;
+    for (var i = 0; i < nodes.length; i++) {
+      var label = transcriptControlLabel(nodes[i]);
+      if (!/show transcript|open transcript/i.test(label)) continue;
+      if (isVisibleControl(nodes[i])) return nodes[i];
+      if (!hiddenMatch) hiddenMatch = nodes[i];
+    }
+    return hiddenMatch || document.querySelector('ytd-video-description-transcript-section-renderer button, [target-id="engagement-panel-searchable-transcript"] button');
+  }
+
+  function expandWatchDescription() {
+    var expand = document.querySelector('ytd-text-inline-expander #expand, tp-yt-paper-button#expand, #description-inline-expander #expand, #expand');
+    if (expand) expand.click();
+  }
+
+  function transcriptButtons() {
+    var nodes = document.querySelectorAll('button, ytd-button-renderer button, yt-button-shape button, tp-yt-paper-button');
+    var visible = [];
+    var hidden = [];
+    Array.prototype.forEach.call(nodes, function (el) {
+      if (!/show transcript|open transcript/i.test(transcriptControlLabel(el))) return;
+      if (isVisibleControl(el)) visible.push(el);
+      else hidden.push(el);
+    });
+    return visible.concat(hidden);
+  }
+
+  function closeYouTubeTranscriptPanel() {
+    var panel = document.querySelector('ytd-engagement-panel-section-list-renderer[target-id="engagement-panel-searchable-transcript"]');
+    if (!panel) return;
+    var close = panel.querySelector('#visibility-button button, button[aria-label*="Close" i], #close-button button');
+    if (close) close.click();
+  }
+
+  async function transcriptFromYouTubePanel() {
+    var lines = transcriptFromDom();
+    if (lines.length) return lines;
+    expandWatchDescription();
+    await new Promise(function (resolve) { setTimeout(resolve, 700); });
+    var buttons = transcriptButtons();
+    if (!buttons.length) {
+      expandWatchDescription();
+      await new Promise(function (resolve) { setTimeout(resolve, 700); });
+      buttons = transcriptButtons();
+    }
+    for (var b = 0; b < buttons.length; b++) {
+      buttons[b].click();
+      for (var i = 0; i < 20; i++) {
+        await new Promise(function (resolve) { setTimeout(resolve, 300); });
+        lines = transcriptFromDom();
+        if (lines.length) {
+          closeYouTubeTranscriptPanel();
+          return lines;
+        }
+      }
+    }
+    closeYouTubeTranscriptPanel();
+    return [];
+  }
+
   async function loadWatchNotes() {
     state.chapters = chaptersFromPage();
     if (!state.chapters.length) {
@@ -661,12 +853,14 @@
     state.transcriptNote = '';
     if (state.transcript.length) return;
 
-    var tracks = Captions.parseCaptionTracksFromHtml(pageScriptText());
+    var tracks = captionTracksFromPage();
     var track = Captions.pickCaptionTrack(tracks, 'en');
+    var statuses = [];
     if (!track) {
       try {
         var videoId = Url.getVideoId(location.href);
-        var listResponse = await fetch('https://www.youtube.com/api/timedtext?type=list&v=' + encodeURIComponent(videoId));
+        var listResponse = await fetch('https://www.youtube.com/api/timedtext?type=list&v=' + encodeURIComponent(videoId), { credentials: 'include' });
+        statuses.push(listResponse.status);
         var listXml = await listResponse.text();
         var langMatch = listXml.match(/lang_code="([^"]+)"/);
         if (langMatch) {
@@ -674,26 +868,70 @@
             baseUrl: 'https://www.youtube.com/api/timedtext?v=' + encodeURIComponent(videoId) + '&lang=' + encodeURIComponent(langMatch[1]),
             languageCode: langMatch[1]
           };
+          tracks = [track];
         }
       } catch (err) {
         track = null;
       }
     }
-    if (!track) {
-      state.transcriptNote = 'No captions are available for this video.';
+    if (track) {
+      var ordered = [track].concat(tracks.filter(function (item) { return item !== track; }));
+      for (var i = 0; i < ordered.length; i++) {
+        state.transcript = await fetchTranscriptForTrack(ordered[i], statuses);
+        if (state.transcript.length) return;
+      }
+    }
+
+    state.transcript = await transcriptFromYouTubePanel();
+    if (state.transcript.length) return;
+
+    if (!track && !findTranscriptButton()) {
+      state.transcriptNote = statuses.indexOf(429) !== -1 || statuses.indexOf(403) !== -1
+        ? Captions.transcriptFailureNote(statuses)
+        : 'No captions are available for this video.';
       return;
     }
-    try {
-      var url = track.baseUrl + (track.baseUrl.indexOf('fmt=') === -1 ? '&fmt=json3' : '');
-      var response = await fetch(url);
-      var payload = await response.text();
-      state.transcript = Captions.parseTranscriptPayload(payload);
-      if (!state.transcript.length) {
-        state.transcriptNote = 'Captions were found, but the transcript could not be read.';
-      }
-    } catch (err) {
-      state.transcriptNote = 'No captions are available for this video.';
+    state.transcriptNote = Captions.transcriptFailureNote(statuses);
+  }
+
+  async function exportLibraryFile() {
+    if (!BackupApi) {
+      showToast('Export is unavailable');
+      return;
     }
+    var backup = await BackupApi.readChromeSnapshot();
+    var blob = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' });
+    var url = URL.createObjectURL(blob);
+    var link = document.createElement('a');
+    link.href = url;
+    link.download = BackupApi.filename();
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+    showToast('Library exported');
+  }
+
+  async function importLibraryFile(file) {
+    if (!BackupApi || !file) return;
+    var text = await file.text();
+    var parsed = BackupApi.parseBackup(text);
+    await BackupApi.writeChromeSnapshot(parsed);
+    await refreshLibraryCache();
+    showToast('Library imported');
+    await render();
+  }
+
+  function startSignIn() {
+    if (globalThis.morphyouDesktop && typeof globalThis.morphyouDesktop.signIn === 'function') {
+      globalThis.morphyouDesktop.signIn();
+      return;
+    }
+    if (globalThis.MorphYouNative && typeof globalThis.MorphYouNative.signIn === 'function') {
+      Promise.resolve(globalThis.MorphYouNative.signIn()).catch(function () {});
+      return;
+    }
+    location.assign('https://accounts.google.com/ServiceLogin?service=youtube&continue=' + encodeURIComponent('https://www.youtube.com/'));
   }
 
   async function resolveChannelId(channel) {
@@ -830,11 +1068,13 @@
       state.query = Url.getSearchQuery(location.href);
       if (state.libraryOpen) {
         await renderLibrary();
+        syncTopbarOffset();
         return;
       }
       if (state.channelsOpen) {
         await loadChannelFeeds();
         await renderChannels();
+        syncTopbarOffset();
         return;
       }
       if (state.mode === 'home') {
@@ -853,8 +1093,9 @@
         armSleepWatcher();
       } else {
         ensureRoot();
-        root.innerHTML = topBarHtml();
+        Html.setHtml(root, topBarHtml());
       }
+      syncTopbarOffset();
     } finally {
       state.rendering = false;
     }
@@ -928,6 +1169,16 @@
     } else if (action === 'original') {
       event.preventDefault();
       setOriginal(true);
+    } else if (action === 'signin') {
+      event.preventDefault();
+      startSignIn();
+    } else if (action === 'export-library') {
+      event.preventDefault();
+      exportLibraryFile();
+    } else if (action === 'import-library') {
+      event.preventDefault();
+      var picker = root.querySelector('[data-import-file]');
+      if (picker) picker.click();
     } else if (action === 'comments') {
       event.preventDefault();
       settingsStore.set({ commentsVisible: !state.settings.commentsVisible }).then(function (next) {
@@ -1142,6 +1393,14 @@
     });
     document.addEventListener('change', function (event) {
       if (!root || !root.contains(event.target)) return;
+      if (event.target.matches('[data-import-file]')) {
+        var file = event.target.files && event.target.files[0];
+        importLibraryFile(file).catch(function (err) {
+          showToast(err && err.message ? err.message : 'Could not import that file');
+        });
+        event.target.value = '';
+        return;
+      }
       onRootChange(event);
     });
     document.addEventListener('keydown', function (event) {
@@ -1210,6 +1469,9 @@
     });
     window.addEventListener('popstate', onNavigate);
     window.addEventListener('hashchange', onNavigate);
+    window.addEventListener('resize', function () {
+      if (isActive()) syncTopbarOffset();
+    });
 
     var observer = new MutationObserver(function (mutations) {
       if (!isActive()) return;

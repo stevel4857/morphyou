@@ -1,0 +1,113 @@
+{
+  "name": "morphyou",
+  "productName": "MorphYou",
+  "version": "1.1.2",
+  "description": "Desktop app for MorphYou. Search-first YouTube without the algorithmic home feed.",
+  "main": "main.js",
+  "private": true,
+  "desktopName": "morphyou.desktop",
+  "author": "Steve Luiting",
+  "license": "MIT",
+  "homepage": "https://github.com/stevel4857/morphyou",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/stevel4857/morphyou.git"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "icons": "node scripts/generate-icons.js",
+    "prestart": "node scripts/generate-icons.js",
+    "start": "electron .",
+    "test": "node scripts/check.js",
+    "pack:linux": "node scripts/generate-icons.js && electron-builder --linux --dir",
+    "dist": "node scripts/generate-icons.js && electron-builder"
+  },
+  "build": {
+    "appId": "com.steveknowsweb.morphyou",
+    "productName": "MorphYou",
+    "executableName": "morphyou",
+    "copyright": "Copyright © 2026 Steve Luiting",
+    "asar": true,
+    "npmRebuild": false,
+    "publish": null,
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "files": [
+      "main.js",
+      "preload.js",
+      "paths.js",
+      "lib/**/*.js",
+      "!lib/**/*.test.js",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "../manifest.json",
+        "to": "extension/manifest.json"
+      },
+      {
+        "from": "../src",
+        "to": "extension/src"
+      },
+      {
+        "from": "../icons",
+        "to": "extension/icons"
+      },
+      {
+        "from": "build/icon.png",
+        "to": "icon.png"
+      }
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": ["x64"]
+        }
+      ],
+      "icon": "build/icon.ico"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "artifactName": "MorphYou-Setup-${version}.${ext}",
+      "shortcutName": "MorphYou",
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true
+    },
+    "linux": {
+      "target": ["AppImage"],
+      "icon": "build/icons",
+      "category": "AudioVideo",
+      "synopsis": "Search-first YouTube",
+      "artifactName": "MorphYou-${version}.${ext}",
+      "syncDesktopName": true
+    },
+    "mac": {
+      "target": [
+        {
+          "target": "dmg",
+          "arch": ["universal"]
+        }
+      ],
+      "icon": "build/icon.icns",
+      "category": "public.app-category.entertainment",
+      "identity": null,
+      "gatekeeperAssess": false,
+      "artifactName": "MorphYou-${version}.${ext}"
+    },
+    "dmg": {
+      "artifactName": "MorphYou-${version}.${ext}"
+    }
+  },
+  "devDependencies": {
+    "electron": "^37.2.0",
+    "electron-builder": "^26.0.12",
+    "sharp": "^0.34.3"
+  }
+}
