@@ -90,10 +90,22 @@
     return 'https://i.ytimg.com/vi/' + encodeURIComponent(videoId) + '/' + q + '.jpg';
   }
 
-  function wantsSavedView(input) {
+  function morphyouFlag(input) {
     const url = toUrl(input);
-    if (!url) return false;
-    return url.searchParams.get('morphyou') === 'saved';
+    if (!url) return '';
+    const fromQuery = url.searchParams.get('morphyou');
+    if (fromQuery) return fromQuery;
+    const hash = String(url.hash || '').replace(/^#/, '');
+    const params = new URLSearchParams(hash);
+    return params.get('morphyou') || '';
+  }
+
+  function wantsSavedView(input) {
+    return morphyouFlag(input) === 'saved';
+  }
+
+  function wantsChannelsView(input) {
+    return morphyouFlag(input) === 'channels';
   }
 
   return {
@@ -107,6 +119,7 @@
     buildWatchUrl: buildWatchUrl,
     buildHomeUrl: buildHomeUrl,
     thumbnailFor: thumbnailFor,
-    wantsSavedView: wantsSavedView
+    wantsSavedView: wantsSavedView,
+    wantsChannelsView: wantsChannelsView
   };
 });

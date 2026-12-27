@@ -3,7 +3,9 @@
 const DEFAULT_SETTINGS = {
   enabled: true,
   originalYouTube: false,
-  commentsVisible: false
+  commentsVisible: false,
+  deClickbait: false,
+  chaptersOpen: false
 };
 
 chrome.runtime.onInstalled.addListener(async function () {

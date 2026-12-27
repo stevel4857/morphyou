@@ -569,6 +569,112 @@ html.morphyou-on.morphyou-fullscreen #morphyou-root .my-watch-bar {
   display: none;
 }
 
+.my-pins {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: center;
+  width: min(640px, 100%);
+  margin-top: 16px;
+}
+
+.my-pin {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.my-pin-remove {
+  border: 0;
+  background: transparent;
+  color: #9aa0a6;
+  cursor: pointer;
+  font-size: 16px;
+  line-height: 1;
+  padding: 0 4px;
+}
+
+.my-filters {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 18px;
+}
+
+.my-sleep {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: #9aa0a6;
+  font-size: 12px;
+}
+
+.my-sleep select {
+  background: #1f1f1f;
+  color: #f1f3f4;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 999px;
+  padding: 6px 8px;
+}
+
+.my-drawer {
+  position: fixed;
+  top: 64px;
+  right: 0;
+  width: min(380px, 100%);
+  height: calc(100vh - 64px);
+  background: #161616;
+  border-left: 1px solid rgba(255, 255, 255, 0.08);
+  overflow: auto;
+  padding: 16px;
+  z-index: 2147483001;
+  pointer-events: auto;
+}
+
+.my-drawer-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 12px;
+}
+
+.my-drawer h2 {
+  margin: 16px 0 8px;
+  font-size: 14px;
+  color: #9aa0a6;
+  font-weight: 600;
+}
+
+.my-chapter-list,
+.my-transcript {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.my-chapter-list button,
+.my-transcript button {
+  display: block;
+  width: 100%;
+  text-align: left;
+  border: 0;
+  background: transparent;
+  color: #f1f3f4;
+  padding: 8px 0;
+  cursor: pointer;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.my-chapter-list span,
+.my-transcript span {
+  color: #8ab4f8;
+  margin-right: 8px;
+}
+
+html.morphyou-fullscreen .my-drawer {
+  display: none !important;
+}
+
 @media (max-width: 1280px) {
   .my-grid {
     grid-template-columns: repeat(3, minmax(0, 1fr));

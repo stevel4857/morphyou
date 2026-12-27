@@ -38,5 +38,8 @@ describe('URL mode routing', function () {
   it('detects the saved library query flag', function () {
     assert.equal(Url.wantsSavedView('https://www.youtube.com/?morphyou=saved'), true);
     assert.equal(Url.wantsSavedView('https://www.youtube.com/'), false);
+    assert.equal(Url.wantsChannelsView('https://www.youtube.com/?morphyou=channels'), true);
+    assert.equal(Url.wantsChannelsView('https://www.youtube.com/#morphyou=channels'), true);
+    assert.equal(Url.wantsSavedView('https://www.youtube.com/#morphyou=saved'), true);
   });
 });

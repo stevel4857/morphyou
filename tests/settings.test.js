@@ -11,6 +11,7 @@ describe('MorphYou settings', function () {
     assert.equal(value.enabled, true);
     assert.equal(value.originalYouTube, false);
     assert.equal(value.commentsVisible, false);
+    assert.equal(value.deClickbait, false);
     assert.equal(Settings.isMorphYouActive(value), true);
   });
 

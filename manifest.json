@@ -43,6 +43,12 @@
         "src/lib/parse.js",
         "src/lib/library.js",
         "src/lib/settings.js",
+        "src/lib/pins.js",
+        "src/lib/filters.js",
+        "src/lib/playback.js",
+        "src/lib/channels.js",
+        "src/lib/captions.js",
+        "src/lib/clickbait.js",
         "src/content/content.js"
       ],
       "run_at": "document_start"

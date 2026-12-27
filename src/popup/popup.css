@@ -72,6 +72,10 @@ small {
   margin: 14px 0 12px;
 }
 
+.links a:last-child {
+  grid-column: 1 / -1;
+}
+
 .links a {
   display: block;
   text-align: center;

@@ -12,6 +12,10 @@ Version: **1.0.0**
 - Keeps native watch-page playback, fullscreen, theater mode, captions, speed, and quality
 - Saves videos and custom categories in `chrome.storage.local`
 - Includes an **Original YouTube** toggle when you want the standard site back
+- Lets you pin search shortcuts, filter results by length and date, and play a Saved category with a sleep timer
+- Adds a chronological **My Channels** view from public YouTube RSS feeds
+- Shows a chapters and transcript drawer on watch pages
+- Includes an optional **De-clickbait** toggle, off by default
 
 ## Load unpacked in Chrome
 
@@ -55,10 +59,11 @@ The unit tests cover:
 - URL mode routing for `home` / `results` / `watch`
 - Saved library and category CRUD
 - Search-result parsing and filtering helpers
+- Pinned searches, length/date filters, Play All, sleep timer, channel RSS parsing, chapters/transcripts, and de-clickbait helpers
 
 ## Privacy
 
-MorphYou makes no tracking or analytics requests. Saved videos, categories, and the Original YouTube preference stay in `chrome.storage.local` on your machine.
+MorphYou makes no tracking or analytics requests. Saved videos, categories, pins, channels, and preferences stay in `chrome.storage.local` on your machine. Channel uploads are read from YouTube's public RSS feeds.
 
 ## Project layout
 

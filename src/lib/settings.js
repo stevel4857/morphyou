@@ -11,7 +11,9 @@
   const DEFAULTS = {
     enabled: true,
     originalYouTube: false,
-    commentsVisible: false
+    commentsVisible: false,
+    deClickbait: false,
+    chaptersOpen: false
   };
 
   function normalize(input) {
@@ -19,7 +21,9 @@
     return {
       enabled: source.enabled !== false,
       originalYouTube: Boolean(source.originalYouTube),
-      commentsVisible: Boolean(source.commentsVisible)
+      commentsVisible: Boolean(source.commentsVisible),
+      deClickbait: Boolean(source.deClickbait),
+      chaptersOpen: Boolean(source.chaptersOpen)
     };
   }
 

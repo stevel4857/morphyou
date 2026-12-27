@@ -121,6 +121,7 @@
     const age = textOf(source.age) || meta.age;
     const thumbnail = textOf(source.thumbnail) || (id ? 'https://i.ytimg.com/vi/' + id + '/hqdefault.jpg' : '');
     const url = id ? 'https://www.youtube.com/watch?v=' + id : href;
+    const channelUrl = textOf(source.channelUrl);
     const shelf = textOf(source.shelf);
     const badge = textOf(source.badge);
     const isShort = Boolean(source.isShort) || isShortsUrl(href) || isShortsUrl(url);
@@ -136,6 +137,7 @@
       age: age,
       thumbnail: thumbnail,
       url: url,
+      channelUrl: channelUrl,
       shelf: shelf,
       badge: badge,
       isShort: isShort,
@@ -233,6 +235,7 @@
       meta: metaText,
       thumbnail: thumbnail,
       url: href,
+      channelUrl: readAttr(channelEl, 'href'),
       shelf: shelf,
       badge: badgeText,
       isAd: adHost || isAdText(badgeText),

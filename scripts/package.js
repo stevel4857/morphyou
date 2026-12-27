@@ -25,6 +25,12 @@ const INCLUDE = [
   'src/lib/parse.js',
   'src/lib/library.js',
   'src/lib/settings.js',
+  'src/lib/pins.js',
+  'src/lib/filters.js',
+  'src/lib/playback.js',
+  'src/lib/channels.js',
+  'src/lib/captions.js',
+  'src/lib/clickbait.js',
   'src/popup/popup.html',
   'src/popup/popup.css',
   'src/popup/popup.js'
