@@ -1,0 +1,98 @@
+:root {
+  color-scheme: dark;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  width: 300px;
+  padding: 16px;
+  background: #0f0f0f;
+  color: #f1f3f4;
+  font: 13px/1.4 "Roboto", "Inter", system-ui, sans-serif;
+}
+
+.brand {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  margin-bottom: 16px;
+}
+
+.brand img {
+  border-radius: 10px;
+}
+
+h1 {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 550;
+  letter-spacing: -0.03em;
+}
+
+h1 span {
+  color: #8ab4f8;
+}
+
+.brand p,
+.meta,
+small {
+  margin: 0;
+  color: #9aa0a6;
+}
+
+.row {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  align-items: center;
+  padding: 10px 0;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.row span {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.row input {
+  width: 18px;
+  height: 18px;
+  accent-color: #8ab4f8;
+}
+
+.links {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin: 14px 0 12px;
+}
+
+.links a:last-child {
+  grid-column: 1 / -1;
+}
+
+.links a {
+  display: block;
+  text-align: center;
+  text-decoration: none;
+  color: #0f0f0f;
+  background: #8ab4f8;
+  border-radius: 999px;
+  padding: 8px 10px;
+  font-weight: 650;
+}
+
+.links a + a {
+  background: #1f1f1f;
+  color: #f1f3f4;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.meta {
+  font-size: 11px;
+}

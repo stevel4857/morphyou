@@ -1,0 +1,57 @@
+{
+  "manifest_version": 3,
+  "name": "MorphYou",
+  "version": "1.0.0",
+  "description": "Turn YouTube into a calm, Google-style search-first video experience.",
+  "icons": {
+    "16": "icons/icon16.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "action": {
+    "default_title": "MorphYou",
+    "default_popup": "src/popup/popup.html",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "48": "icons/icon48.png",
+      "128": "icons/icon128.png"
+    }
+  },
+  "background": {
+    "service_worker": "src/background/background.js"
+  },
+  "permissions": ["storage"],
+  "host_permissions": [
+    "https://www.youtube.com/*",
+    "https://youtube.com/*",
+    "https://m.youtube.com/*"
+  ],
+  "content_scripts": [
+    {
+      "matches": [
+        "https://www.youtube.com/*",
+        "https://youtube.com/*",
+        "https://m.youtube.com/*"
+      ],
+      "css": [
+        "src/content/early.css",
+        "src/content/morphyou.css"
+      ],
+      "js": [
+        "src/content/early.js",
+        "src/lib/url.js",
+        "src/lib/parse.js",
+        "src/lib/library.js",
+        "src/lib/settings.js",
+        "src/lib/pins.js",
+        "src/lib/filters.js",
+        "src/lib/playback.js",
+        "src/lib/channels.js",
+        "src/lib/captions.js",
+        "src/lib/clickbait.js",
+        "src/content/content.js"
+      ],
+      "run_at": "document_start"
+    }
+  ]
+}
