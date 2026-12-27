@@ -46,41 +46,96 @@
     return chapters;
   }
 
-  function parseCaptionTracksFromHtml(html) {
-    const source = String(html || '');
-    const start = source.indexOf('"captionTracks":');
-    if (start === -1) return [];
+  function decodeTrackUrl(url) {
+    return String(url || '')
+      .replace(/\\u0026/g, '&')
+      .replace(/\\\//g, '/')
+      .replace(/&amp;/g, '&');
+  }
+
+  function normalizeTrack(track) {
+    const source = track || {};
+    const name = source.name && (source.name.simpleText || source.name.runs && source.name.runs.map(function (run) {
+      return run.text || '';
+    }).join('')) || source.name || '';
+    return {
+      baseUrl: decodeTrackUrl(source.baseUrl || ''),
+      languageCode: source.languageCode || '',
+      name: textOf(name),
+      kind: source.kind || ''
+    };
+  }
+
+  function extractJsonArray(source, marker) {
+    const start = source.indexOf(marker);
+    if (start === -1) return null;
     const from = source.indexOf('[', start);
-    if (from === -1) return [];
+    if (from === -1) return null;
     let depth = 0;
-    let end = -1;
+    let inString = false;
+    let escape = false;
     for (let i = from; i < source.length; i++) {
       const ch = source[i];
-      if (ch === '[') depth++;
-      if (ch === ']') {
+      if (inString) {
+        if (escape) escape = false;
+        else if (ch === '\\') escape = true;
+        else if (ch === '"') inString = false;
+        continue;
+      }
+      if (ch === '"') inString = true;
+      else if (ch === '[') depth++;
+      else if (ch === ']') {
         depth--;
-        if (depth === 0) {
-          end = i;
-          break;
-        }
+        if (depth === 0) return source.slice(from, i + 1);
       }
     }
-    if (end === -1) return [];
+    return null;
+  }
+
+  function parseCaptionTracksFromHtml(html) {
+    const source = String(html || '');
+    const raw = extractJsonArray(source, '"captionTracks":');
+    if (!raw) return [];
     try {
-      const tracks = JSON.parse(source.slice(from, end + 1));
-      return (tracks || []).map(function (track) {
-        return {
-          baseUrl: track.baseUrl || '',
-          languageCode: track.languageCode || '',
-          name: track.name && (track.name.simpleText || ''),
-          kind: track.kind || ''
-        };
-      }).filter(function (track) {
+      const tracks = JSON.parse(raw);
+      return (tracks || []).map(normalizeTrack).filter(function (track) {
         return Boolean(track.baseUrl);
       });
     } catch (err) {
       return [];
     }
+  }
+
+  function parseCaptionTracksFromPlayer(player) {
+    const tracks = player &&
+      player.captions &&
+      player.captions.playerCaptionsTracklistRenderer &&
+      player.captions.playerCaptionsTracklistRenderer.captionTracks;
+    return (tracks || []).map(normalizeTrack).filter(function (track) {
+      return Boolean(track.baseUrl);
+    });
+  }
+
+  function captionFetchUrls(track) {
+    const base = decodeTrackUrl(track && track.baseUrl);
+    if (!base) return [];
+    const urls = [];
+    function add(fmt) {
+      try {
+        const url = new URL(base, 'https://www.youtube.com');
+        if (fmt) url.searchParams.set('fmt', fmt);
+        urls.push(url.toString());
+      } catch (err) {
+        const join = base.indexOf('?') === -1 ? '?' : '&';
+        urls.push(fmt ? base + join + 'fmt=' + encodeURIComponent(fmt) : base);
+      }
+    }
+    add('json3');
+    add('srv3');
+    add('');
+    return urls.filter(function (url, index, list) {
+      return list.indexOf(url) === index;
+    });
   }
 
   function parseChaptersFromMarkers(markers) {
@@ -127,6 +182,21 @@
     });
   }
 
+  function decodeCaptionText(value) {
+    return textOf(
+      String(value || '')
+        .replace(/&amp;/g, '&')
+        .replace(/&lt;/g, '<')
+        .replace(/&gt;/g, '>')
+        .replace(/&quot;/g, '"')
+        .replace(/&#39;/g, "'")
+        .replace(/&#(\d+);/g, function (_match, code) {
+          return String.fromCharCode(Number(code));
+        })
+        .replace(/<[^>]+>/g, '')
+    );
+  }
+
   function parseXmlTranscript(xml) {
     const source = String(xml || '');
     const lines = [];
@@ -135,15 +205,7 @@
     while ((match = re.exec(source))) {
       const attrs = match[1] || '';
       const startMatch = attrs.match(/\bstart="([^"]+)"/);
-      const text = textOf(
-        match[2]
-          .replace(/&amp;/g, '&')
-          .replace(/&lt;/g, '<')
-          .replace(/&gt;/g, '>')
-          .replace(/&quot;/g, '"')
-          .replace(/&#39;/g, "'")
-          .replace(/<[^>]+>/g, '')
-      );
+      const text = decodeCaptionText(match[2]);
       if (!text) continue;
       lines.push({
         start: Number(startMatch && startMatch[1]) || 0,
@@ -153,18 +215,69 @@
     return lines;
   }
 
+  function parseSrv3Transcript(xml) {
+    const source = String(xml || '');
+    const lines = [];
+    const re = /<p\b([^>]*)>([\s\S]*?)<\/p>/gi;
+    let match;
+    while ((match = re.exec(source))) {
+      const attrs = match[1] || '';
+      const startMatch = attrs.match(/\bt="([^"]+)"/);
+      const text = decodeCaptionText(match[2]);
+      if (!text) continue;
+      const rawStart = Number(startMatch && startMatch[1]);
+      lines.push({
+        start: Number.isFinite(rawStart) ? rawStart / 1000 : 0,
+        text: text
+      });
+    }
+    return lines;
+  }
+
+  function parseVttTranscript(vtt) {
+    const source = String(vtt || '').replace(/^\uFEFF/, '');
+    if (!/^WEBVTT/m.test(source)) return [];
+    const blocks = source.split(/\n\n+/);
+    const lines = [];
+    blocks.forEach(function (block) {
+      const rows = block.split('\n').map(function (row) { return row.trim(); }).filter(Boolean);
+      const timeRow = rows.find(function (row) { return row.indexOf('-->') !== -1; });
+      if (!timeRow) return;
+      const startLabel = timeRow.split('-->')[0].trim().replace(',', '.');
+      const parts = startLabel.split(':');
+      let start = 0;
+      if (parts.length === 3) start = Number(parts[0]) * 3600 + Number(parts[1]) * 60 + Number(parts[2]);
+      else if (parts.length === 2) start = Number(parts[0]) * 60 + Number(parts[1]);
+      const text = decodeCaptionText(rows.filter(function (row) {
+        return row !== timeRow && !/^\d+$/.test(row) && row !== 'WEBVTT';
+      }).join(' '));
+      if (!text) return;
+      lines.push({ start: start || 0, text: text });
+    });
+    return lines;
+  }
+
+  function stripJsonPrefix(raw) {
+    return String(raw || '').replace(/^\)\]\}'\s*/, '').trim();
+  }
+
   function parseTranscriptPayload(payload) {
-    const raw = typeof payload === 'string' ? payload.trim() : payload;
+    const raw = typeof payload === 'string' ? stripJsonPrefix(payload) : payload;
     if (!raw) return [];
     if (typeof raw === 'object') return parseJson3Transcript(raw);
     if (raw.charAt(0) === '{') {
       try {
-        return parseJson3Transcript(raw);
+        const jsonLines = parseJson3Transcript(raw);
+        if (jsonLines.length) return jsonLines;
       } catch (err) {
-        return [];
+        // Fall through to XML and VTT parsers.
       }
     }
-    return parseXmlTranscript(raw);
+    const xmlLines = parseXmlTranscript(raw);
+    if (xmlLines.length) return xmlLines;
+    const srv3Lines = parseSrv3Transcript(raw);
+    if (srv3Lines.length) return srv3Lines;
+    return parseVttTranscript(raw);
   }
 
   return {
@@ -173,9 +286,13 @@
     parseChapters: parseChapters,
     parseChaptersFromMarkers: parseChaptersFromMarkers,
     parseCaptionTracksFromHtml: parseCaptionTracksFromHtml,
+    parseCaptionTracksFromPlayer: parseCaptionTracksFromPlayer,
+    captionFetchUrls: captionFetchUrls,
     pickCaptionTrack: pickCaptionTrack,
     parseJson3Transcript: parseJson3Transcript,
     parseXmlTranscript: parseXmlTranscript,
+    parseSrv3Transcript: parseSrv3Transcript,
+    parseVttTranscript: parseVttTranscript,
     parseTranscriptPayload: parseTranscriptPayload
   };
 });

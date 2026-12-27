@@ -11,8 +11,11 @@
   var ChannelsApi = globalThis.MorphYouChannels;
   var Captions = globalThis.MorphYouCaptions;
   var Clickbait = globalThis.MorphYouClickbait;
+  var BackupApi = globalThis.MorphYouBackup;
 
   if (!Url || !Parse || !LibraryApi || !SettingsApi || !PinsApi || !Filters || !PlaybackApi || !ChannelsApi || !Captions || !Clickbait) return;
+  if (globalThis.__morphyouContentLoaded) return;
+  globalThis.__morphyouContentLoaded = true;
 
   var library = LibraryApi.createLibrary(LibraryApi.createChromeStorage());
   var settingsStore = SettingsApi.createChromeSettings();
@@ -277,9 +280,16 @@
       (state.settings.deClickbait ? 'Calm titles on' : 'De-clickbait') +
       '</button>' +
       '<button class="my-icon-btn" data-action="original" type="button"><span class="my-label">Original YouTube</span><span class="my-label-short">YouTube</span></button>' +
+      (isAppShell()
+        ? '<button class="my-icon-btn" data-action="signin" type="button"><span class="my-label">Sign in</span><span class="my-label-short">Sign in</span></button>'
+        : '') +
       '</div>' +
       '</div>'
     );
+  }
+
+  function isAppShell() {
+    return Boolean(globalThis.morphyouDesktop || globalThis.MorphYouNative || globalThis.morphyouApp);
   }
 
   function cardHtml(video, options) {
@@ -395,6 +405,7 @@
       state.savedCount +
       '</span></button>' +
       '<button class="my-btn" data-action="channels" type="button">My Channels</button>' +
+      (isAppShell() ? '<button class="my-btn" data-action="signin" type="button">Sign in</button>' : '') +
       '</div>' +
       '<div class="my-footer">' +
       '<button class="my-toggle" data-action="original" type="button">Original YouTube</button>' +
@@ -462,6 +473,9 @@
       (state.loopQueue ? 'Loop on' : 'Loop') +
       '</button>' +
       sleepSelectHtml() +
+      '<button class="my-btn" data-action="export-library" type="button">Export</button>' +
+      '<button class="my-btn" data-action="import-library" type="button">Import</button>' +
+      '<input class="my-file" data-import-file type="file" accept="application/json,.json" hidden />' +
       '<button class="my-btn" data-action="close-library" type="button">Close</button>' +
       '</div>' +
       '</div>' +
@@ -622,6 +636,39 @@
     }).join('\n') + '\n' + document.documentElement.innerHTML;
   }
 
+  function captionTracksFromPage() {
+    var tracks = Captions.parseCaptionTracksFromHtml(pageScriptText());
+    if (tracks.length) return tracks;
+    try {
+      var player = globalThis.ytInitialPlayerResponse;
+      tracks = Captions.parseCaptionTracksFromPlayer(player);
+      if (tracks.length) return tracks;
+    } catch (err) {
+      tracks = [];
+    }
+    var html = pageScriptText();
+    var marker = html.indexOf('ytInitialPlayerResponse');
+    if (marker !== -1) {
+      tracks = Captions.parseCaptionTracksFromHtml(html.slice(marker, marker + 250000));
+    }
+    return tracks;
+  }
+
+  async function fetchTranscriptForTrack(track) {
+    var urls = Captions.captionFetchUrls(track);
+    for (var i = 0; i < urls.length; i++) {
+      try {
+        var response = await fetch(urls[i], { credentials: 'include' });
+        var payload = await response.text();
+        var lines = Captions.parseTranscriptPayload(payload);
+        if (lines.length) return lines;
+      } catch (err) {
+        // Try the next caption format.
+      }
+    }
+    return [];
+  }
+
   function chaptersFromPage() {
     var markers = Array.prototype.map.call(document.querySelectorAll('ytd-macro-markers-list-item-renderer'), function (el) {
       return el.innerText || '';
@@ -661,12 +708,12 @@
     state.transcriptNote = '';
     if (state.transcript.length) return;
 
-    var tracks = Captions.parseCaptionTracksFromHtml(pageScriptText());
+    var tracks = captionTracksFromPage();
     var track = Captions.pickCaptionTrack(tracks, 'en');
     if (!track) {
       try {
         var videoId = Url.getVideoId(location.href);
-        var listResponse = await fetch('https://www.youtube.com/api/timedtext?type=list&v=' + encodeURIComponent(videoId));
+        var listResponse = await fetch('https://www.youtube.com/api/timedtext?type=list&v=' + encodeURIComponent(videoId), { credentials: 'include' });
         var listXml = await listResponse.text();
         var langMatch = listXml.match(/lang_code="([^"]+)"/);
         if (langMatch) {
@@ -674,6 +721,7 @@
             baseUrl: 'https://www.youtube.com/api/timedtext?v=' + encodeURIComponent(videoId) + '&lang=' + encodeURIComponent(langMatch[1]),
             languageCode: langMatch[1]
           };
+          tracks = [track];
         }
       } catch (err) {
         track = null;
@@ -683,17 +731,52 @@
       state.transcriptNote = 'No captions are available for this video.';
       return;
     }
-    try {
-      var url = track.baseUrl + (track.baseUrl.indexOf('fmt=') === -1 ? '&fmt=json3' : '');
-      var response = await fetch(url);
-      var payload = await response.text();
-      state.transcript = Captions.parseTranscriptPayload(payload);
-      if (!state.transcript.length) {
-        state.transcriptNote = 'Captions were found, but the transcript could not be read.';
-      }
-    } catch (err) {
-      state.transcriptNote = 'No captions are available for this video.';
+    var ordered = [track].concat(tracks.filter(function (item) { return item !== track; }));
+    for (var i = 0; i < ordered.length; i++) {
+      state.transcript = await fetchTranscriptForTrack(ordered[i]);
+      if (state.transcript.length) return;
     }
+    state.transcriptNote = 'Captions were found, but the transcript could not be read.';
+  }
+
+  async function exportLibraryFile() {
+    if (!BackupApi) {
+      showToast('Export is unavailable');
+      return;
+    }
+    var backup = await BackupApi.readChromeSnapshot();
+    var blob = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' });
+    var url = URL.createObjectURL(blob);
+    var link = document.createElement('a');
+    link.href = url;
+    link.download = BackupApi.filename();
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+    showToast('Library exported');
+  }
+
+  async function importLibraryFile(file) {
+    if (!BackupApi || !file) return;
+    var text = await file.text();
+    var parsed = BackupApi.parseBackup(text);
+    await BackupApi.writeChromeSnapshot(parsed);
+    await refreshLibraryCache();
+    showToast('Library imported');
+    await render();
+  }
+
+  function startSignIn() {
+    if (globalThis.morphyouDesktop && typeof globalThis.morphyouDesktop.signIn === 'function') {
+      globalThis.morphyouDesktop.signIn();
+      return;
+    }
+    if (globalThis.MorphYouNative && typeof globalThis.MorphYouNative.signIn === 'function') {
+      globalThis.MorphYouNative.signIn();
+      return;
+    }
+    location.assign('https://accounts.google.com/ServiceLogin?service=youtube&continue=' + encodeURIComponent('https://www.youtube.com/'));
   }
 
   async function resolveChannelId(channel) {
@@ -928,6 +1011,16 @@
     } else if (action === 'original') {
       event.preventDefault();
       setOriginal(true);
+    } else if (action === 'signin') {
+      event.preventDefault();
+      startSignIn();
+    } else if (action === 'export-library') {
+      event.preventDefault();
+      exportLibraryFile();
+    } else if (action === 'import-library') {
+      event.preventDefault();
+      var picker = root.querySelector('[data-import-file]');
+      if (picker) picker.click();
     } else if (action === 'comments') {
       event.preventDefault();
       settingsStore.set({ commentsVisible: !state.settings.commentsVisible }).then(function (next) {
@@ -1142,6 +1235,14 @@
     });
     document.addEventListener('change', function (event) {
       if (!root || !root.contains(event.target)) return;
+      if (event.target.matches('[data-import-file]')) {
+        var file = event.target.files && event.target.files[0];
+        importLibraryFile(file).catch(function (err) {
+          showToast(err && err.message ? err.message : 'Could not import that file');
+        });
+        event.target.value = '';
+        return;
+      }
       onRootChange(event);
     });
     document.addEventListener('keydown', function (event) {

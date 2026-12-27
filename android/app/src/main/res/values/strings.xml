@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">MorphYou</string>
+    <string name="webview_missing">Android System WebView is missing or disabled. Enable it in system settings, then open MorphYou again.</string>
+</resources>

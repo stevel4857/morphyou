@@ -1,21 +1,34 @@
 # MorphYou
 
-MorphYou is a Manifest V3 Chrome/Edge extension that turns YouTube into a calm, Google-style, search-first video experience. The algorithmic home feed stays hidden until you search, results render in a clean dark grid, and saved videos stay in local browser storage.
+MorphYou is a calm, Google-style, search-first YouTube experience. The algorithmic home feed stays hidden until you search, results render in a clean dark grid, and saved videos stay on your device.
 
-Version: **1.0.0**
+Version: **1.1.0**
+
+MorphYou is a separate product from MorphX.
 
 ## What it does
 
-- Replaces `https://www.youtube.com/` with a centered MorphYou search homepage
-- Hides the home feed, Shorts, category chips, guide/sidebar, and recommendations
-- Renders YouTube search results in a MorphYou video grid with one-click Save
-- Keeps native watch-page playback, fullscreen, theater mode, captions, speed, and quality
-- Saves videos and custom categories in `chrome.storage.local`
-- Includes an **Original YouTube** toggle when you want the standard site back
-- Lets you pin labeled search shortcuts with optional length filters, and play a Saved or Music category with Play All, Shuffle, Loop, and a sleep timer
-- Adds a chronological **My Channels** view from public YouTube RSS feeds
-- Shows a chapters and transcript drawer on watch pages
-- Includes an optional **De-clickbait** toggle, off by default
+- Replaces the YouTube home feed with a centered MorphYou search homepage
+- Hides Shorts, sponsored cards, and recommendations
+- Plays videos distraction-free, with comments off by default
+- Saves videos into **Saved** and **Music**, with Play All, Shuffle, Loop, and a sleep timer
+- Filters results by length and date
+- Pins searches such as AI Movies, AI Long-Form, and Music
+- Shows **My Channels** in chronological order
+- Opens a chapters and transcript drawer
+- Includes optional De-clickbait and an **Original YouTube** toggle
+- Exports and imports the library, pinned searches, channels, and settings as a JSON file
+
+## Apps
+
+Standalone MorphYou apps use the same experience as the extension:
+
+- Windows, macOS, and Linux desktop apps (`com.steveknowsweb.morphyou`)
+- Android app (`com.steveknowsweb.morphyou`)
+
+The apps can sign in to your own YouTube/Google account, and they also work signed out. They install alongside MorphX because the app name and ID are different.
+
+See [desktop/README.md](desktop/README.md) and [android/README.md](android/README.md).
 
 ## Load unpacked in Chrome
 
@@ -40,13 +53,21 @@ Version: **1.0.0**
 3. Click **Load unpacked**.
 4. Select the repository folder that contains `manifest.json`.
 
+## Move a library from Chrome into an app
+
+1. In the MorphYou extension popup, click **Export library**.
+2. In the desktop or Android app, open **Saved** and click **Import**.
+3. Choose the exported JSON file.
+
+Existing Chrome library data stays in the browser. Import replaces the library, pins, channels, and settings in the destination.
+
 ## Package for sharing
 
 ```bash
 npm run package
 ```
 
-This writes `dist/morphyou-chrome-1.0.0.zip` with a pure Node script. It does not use the system `zip` command.
+This writes `dist/morphyou-chrome-1.1.0.zip` with a pure Node script.
 
 ## Tests
 
@@ -54,16 +75,9 @@ This writes `dist/morphyou-chrome-1.0.0.zip` with a pure Node script. It does no
 npm test
 ```
 
-The unit tests cover:
-
-- URL mode routing for `home` / `results` / `watch`
-- Saved library and category CRUD
-- Search-result parsing and filtering helpers
-- Pinned searches, length/date filters, Play All, sleep timer, channel RSS parsing, chapters/transcripts, and de-clickbait helpers
-
 ## Privacy
 
-MorphYou makes no tracking or analytics requests. Saved videos, categories, pins, channels, and preferences stay in `chrome.storage.local` on your machine. Channel uploads are read from YouTube's public RSS feeds.
+MorphYou makes no tracking or analytics requests. Saved videos, categories, pins, channels, and preferences stay on your machine. Channel uploads are read from YouTube's public RSS feeds. Sign-in uses YouTube/Google in the app window.
 
 ## Project layout
 
@@ -71,9 +85,11 @@ MorphYou makes no tracking or analytics requests. Saved videos, categories, pins
 manifest.json
 icons/                  Split Lens SVG/512 source plus 16/48/128 PNGs
 src/content/            Early hide CSS, MorphYou UI, page logic
-src/lib/                URL, parse, library, and settings helpers
-src/popup/              Enable toggle and quick links
+src/lib/                URL, parse, library, backup, and settings helpers
+src/popup/              Enable toggle, export/import, and quick links
 src/background/         Service worker defaults
+desktop/                Electron apps for Windows, macOS, and Linux
+android/                Android WebView app
 tests/                  Node unit tests
 scripts/package.js      Pure-Node zip packager
 ```

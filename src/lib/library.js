@@ -268,6 +268,14 @@
       return read();
     }
 
+    async function replaceState(next) {
+      const state = cloneState(next);
+      (state.videos || []).forEach(function (video) {
+        ensureCategory(state, video.category);
+      });
+      return write(state);
+    }
+
     return {
       DEFAULT_CATEGORY: DEFAULT_CATEGORY,
       MUSIC_CATEGORY: MUSIC_CATEGORY,
@@ -284,7 +292,8 @@
       deleteCategory: deleteCategory,
       moveVideo: moveVideo,
       count: count,
-      getState: getState
+      getState: getState,
+      replaceState: replaceState
     };
   }
 

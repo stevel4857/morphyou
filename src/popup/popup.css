@@ -93,6 +93,27 @@ small {
   border: 1px solid rgba(255, 255, 255, 0.1);
 }
 
+.backup {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin: 0 0 10px;
+}
+
+.backup button {
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: #1f1f1f;
+  color: #f1f3f4;
+  border-radius: 999px;
+  padding: 8px 10px;
+  font: inherit;
+  cursor: pointer;
+}
+
+.backup button:hover {
+  background: #2a2a2a;
+}
+
 .meta {
   font-size: 11px;
 }

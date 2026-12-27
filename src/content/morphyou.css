@@ -546,6 +546,10 @@ html.morphyou-on.morphyou-fullscreen #morphyou-root .my-watch-bar {
   padding: 8px 10px;
 }
 
+.my-file {
+  display: none;
+}
+
 .my-empty-state {
   padding: 64px 16px;
   text-align: center;

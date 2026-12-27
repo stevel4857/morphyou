@@ -3,3 +3,13 @@ dist/
 .DS_Store
 *.log
 .chrome-profile/
+desktop/node_modules/
+desktop/dist/
+desktop/build/
+android/.gradle/
+android/build/
+android/app/build/
+android/buildSrc/.gradle/
+android/buildSrc/build/
+android/local.properties
+android/.cxx/
