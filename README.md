@@ -2,7 +2,9 @@
 
 MorphYou is a calm, Google-style, search-first YouTube experience. The algorithmic home feed stays hidden until you search, results render in a clean dark grid, and saved videos stay on your device.
 
-Version: **1.1.2**
+Version: **1.1.3**
+
+Firefox support.
 
 MorphYou is a separate product from MorphX.
 
@@ -53,6 +55,17 @@ See [desktop/README.md](desktop/README.md) and [android/README.md](android/READM
 3. Click **Load unpacked**.
 4. Select the repository folder that contains `manifest.json`.
 
+## Load unpacked in Firefox
+
+1. Run `npm run package`.
+2. Open `about:debugging#/runtime/this-firefox`.
+3. Click **Load Temporary Add-on**.
+4. Select `dist/firefox/manifest.json`.
+5. Allow MorphYou to access YouTube if Firefox asks.
+6. Open [https://www.youtube.com/](https://www.youtube.com/).
+
+The Firefox package is for current Firefox desktop and Firefox for Android 142+. Temporary add-ons unload when Firefox restarts. A signed AMO build is needed for a permanent install.
+
 ## Move a library from Chrome into an app
 
 1. In the MorphYou extension popup, click **Export library**.
@@ -67,7 +80,14 @@ Existing Chrome library data stays in the browser. Import replaces the library, 
 npm run package
 ```
 
-This writes `dist/morphyou-chrome-1.1.2.zip` with a pure Node script.
+This writes:
+
+- `dist/morphyou-chrome-1.1.3.zip`
+- `dist/morphyou-firefox-1.1.3.zip`
+- `dist/morphyou-firefox-1.1.3.xpi`
+- unpacked Firefox files in `dist/firefox/`
+
+Lint the Firefox package with `npm run lint:firefox`.
 
 ## Tests
 
@@ -91,5 +111,5 @@ src/background/         Service worker defaults
 desktop/                Electron apps for Windows, macOS, and Linux
 android/                Android WebView app
 tests/                  Node unit tests
-scripts/package.js      Pure-Node zip packager
+scripts/package.js      Pure-Node zip packager for Chrome/Edge and Firefox
 ```

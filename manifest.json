@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "MorphYou",
-  "version": "1.1.2",
+  "version": "1.1.3",
   "description": "Turn YouTube into a calm, Google-style search-first video experience.",
   "icons": {
     "16": "icons/icon16.png",

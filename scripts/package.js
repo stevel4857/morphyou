@@ -7,8 +7,12 @@ const zlib = require('zlib');
 
 const ROOT = path.resolve(__dirname, '..');
 const DIST = path.join(ROOT, 'dist');
-const VERSION = JSON.parse(fs.readFileSync(path.join(ROOT, 'manifest.json'), 'utf8')).version;
-const OUTFILE = path.join(DIST, 'morphyou-chrome-' + VERSION + '.zip');
+const FIREFOX_DIR = path.join(DIST, 'firefox');
+const MANIFEST = JSON.parse(fs.readFileSync(path.join(ROOT, 'manifest.json'), 'utf8'));
+const VERSION = MANIFEST.version;
+const CHROME_OUTFILE = path.join(DIST, 'morphyou-chrome-' + VERSION + '.zip');
+const FIREFOX_ZIP = path.join(DIST, 'morphyou-firefox-' + VERSION + '.zip');
+const FIREFOX_XPI = path.join(DIST, 'morphyou-firefox-' + VERSION + '.xpi');
 
 const INCLUDE = [
   'manifest.json',
@@ -137,27 +141,85 @@ function zipFiles(entries) {
   return Buffer.concat(locals.concat([centralDir, end]));
 }
 
-function main() {
-  const iconScript = path.join(__dirname, 'generate-icons.js');
-  require(iconScript);
+function firefoxManifest(chromeManifest) {
+  const manifest = JSON.parse(JSON.stringify(chromeManifest));
+  // Firefox MV3 uses an event-page background script. Chrome and Edge keep the service worker.
+  manifest.background = { scripts: ['src/background/background.js'] };
+  manifest.browser_specific_settings = {
+    gecko: {
+      id: 'morphyou@steveknowsweb.com',
+      strict_min_version: '142.0',
+      data_collection_permissions: { required: ['none'] }
+    },
+    gecko_android: {
+      strict_min_version: '142.0'
+    }
+  };
+  return manifest;
+}
 
+function assertPackageFiles() {
   INCLUDE.forEach(function (rel) {
     const abs = path.join(ROOT, rel);
     if (!fs.existsSync(abs)) {
       throw new Error('Missing package file: ' + rel);
     }
   });
+}
 
-  const entries = INCLUDE.map(function (rel) {
+function chromeEntries() {
+  return INCLUDE.map(function (rel) {
     return {
       name: rel.replace(/\\/g, '/'),
       data: fs.readFileSync(path.join(ROOT, rel))
     };
   });
+}
 
+function writeFirefoxPackage() {
+  fs.rmSync(FIREFOX_DIR, { recursive: true, force: true });
+  INCLUDE.forEach(function (rel) {
+    if (rel === 'manifest.json') return;
+    const dest = path.join(FIREFOX_DIR, rel);
+    fs.mkdirSync(path.dirname(dest), { recursive: true });
+    fs.copyFileSync(path.join(ROOT, rel), dest);
+  });
+  fs.writeFileSync(
+    path.join(FIREFOX_DIR, 'manifest.json'),
+    JSON.stringify(firefoxManifest(MANIFEST), null, 2) + '\n'
+  );
+}
+
+function firefoxEntries() {
+  return INCLUDE.map(function (rel) {
+    return {
+      name: rel.replace(/\\/g, '/'),
+      data: fs.readFileSync(path.join(FIREFOX_DIR, rel))
+    };
+  });
+}
+
+function main() {
+  const iconScript = path.join(__dirname, 'generate-icons.js');
+  require(iconScript);
+
+  if (!/^\d+\.\d+\.\d+$/.test(VERSION || '')) {
+    throw new Error('Refusing to package: manifest.json version is ' + VERSION);
+  }
+
+  assertPackageFiles();
   fs.mkdirSync(DIST, { recursive: true });
-  fs.writeFileSync(OUTFILE, zipFiles(entries));
-  console.log('Wrote ' + path.relative(ROOT, OUTFILE));
+
+  fs.writeFileSync(CHROME_OUTFILE, zipFiles(chromeEntries()));
+  console.log('Wrote ' + path.relative(ROOT, CHROME_OUTFILE));
+
+  writeFirefoxPackage();
+  const firefoxZip = zipFiles(firefoxEntries());
+  fs.writeFileSync(FIREFOX_ZIP, firefoxZip);
+  fs.writeFileSync(FIREFOX_XPI, firefoxZip);
+  console.log('Wrote ' + path.relative(ROOT, FIREFOX_DIR) + '/');
+  console.log('Wrote ' + path.relative(ROOT, FIREFOX_ZIP));
+  console.log('Wrote ' + path.relative(ROOT, FIREFOX_XPI));
 }
 
 main();

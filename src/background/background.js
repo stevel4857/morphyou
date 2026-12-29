@@ -32,8 +32,44 @@ chrome.runtime.onInstalled.addListener(async function () {
   }
 });
 
+function allowedYouTubeUrl(value) {
+  try {
+    const parsed = new URL(String(value || ''));
+    if (parsed.protocol !== 'https:') return false;
+    return parsed.hostname === 'youtube.com' ||
+      parsed.hostname === 'www.youtube.com' ||
+      parsed.hostname === 'm.youtube.com' ||
+      parsed.hostname.endsWith('.youtube.com');
+  } catch (err) {
+    return false;
+  }
+}
+
 chrome.runtime.onMessage.addListener(function (message, _sender, sendResponse) {
   if (!message || !message.type) return;
+
+  // Firefox MV3 blocks cross-origin fetch from content scripts, so channel pages,
+  // RSS, and captions are loaded here with the extension host permissions.
+  if (message.type === 'morphyou:fetch') {
+    if (!allowedYouTubeUrl(message.url)) {
+      sendResponse({ ok: false, status: 0, text: '', error: 'Blocked URL' });
+      return;
+    }
+    const credentials = message.credentials === 'include' ? 'include' : 'omit';
+    fetch(message.url, { credentials: credentials }).then(function (response) {
+      return response.text().then(function (text) {
+        sendResponse({ ok: response.ok, status: response.status, text: text });
+      });
+    }).catch(function (err) {
+      sendResponse({
+        ok: false,
+        status: 0,
+        text: '',
+        error: err && err.message ? err.message : 'Fetch failed'
+      });
+    });
+    return true;
+  }
 
   if (message.type === 'morphyou:getSettings') {
     chrome.storage.local.get('morphyouSettings', function (result) {
