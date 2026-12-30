@@ -57,6 +57,41 @@
 
   var root = null;
 
+  function isFirefoxExtension() {
+    try {
+      return typeof browser !== 'undefined' && Boolean(browser.runtime && browser.runtime.id);
+    } catch (err) {
+      return false;
+    }
+  }
+
+  function responseFromText(result) {
+    var payload = result || {};
+    return {
+      ok: Boolean(payload.ok),
+      status: Number(payload.status) || 0,
+      text: async function () {
+        return payload.text || '';
+      }
+    };
+  }
+
+  async function extensionFetch(url, options) {
+    var opts = options || {};
+    if (isFirefoxExtension() && chrome.runtime && typeof chrome.runtime.sendMessage === 'function') {
+      var result = await chrome.runtime.sendMessage({
+        type: 'morphyou:fetch',
+        url: url,
+        credentials: opts.credentials === 'include' ? 'include' : 'omit'
+      });
+      if (!result || result.error) {
+        throw new Error((result && result.error) || 'Fetch failed');
+      }
+      return responseFromText(result);
+    }
+    return fetch(url, opts);
+  }
+
   function escapeHtml(value) {
     return String(value == null ? '' : value)
       .replace(/&/g, '&amp;')
@@ -718,7 +753,7 @@
     var urls = Captions.captionFetchUrls(track);
     for (var i = 0; i < urls.length; i++) {
       try {
-        var response = await fetch(urls[i], { credentials: 'include' });
+        var response = await extensionFetch(urls[i], { credentials: 'include' });
         if (statuses) statuses.push(response.status);
         var payload = await response.text();
         if (!response.ok || !String(payload || '').trim()) continue;
@@ -859,7 +894,7 @@
     if (!track) {
       try {
         var videoId = Url.getVideoId(location.href);
-        var listResponse = await fetch('https://www.youtube.com/api/timedtext?type=list&v=' + encodeURIComponent(videoId), { credentials: 'include' });
+        var listResponse = await extensionFetch('https://www.youtube.com/api/timedtext?type=list&v=' + encodeURIComponent(videoId), { credentials: 'include' });
         statuses.push(listResponse.status);
         var listXml = await listResponse.text();
         var langMatch = listXml.match(/lang_code="([^"]+)"/);
@@ -939,7 +974,7 @@
     var target = channel.url || (channel.handle ? 'https://www.youtube.com/@' + channel.handle : '');
     if (!target) return channel;
     try {
-      var response = await fetch(target, { credentials: 'omit' });
+      var response = await extensionFetch(target, { credentials: 'omit' });
       var html = await response.text();
       channel.id = ChannelsApi.extractChannelId(html);
       if (!channel.title || channel.title === 'Channel') {
@@ -961,7 +996,7 @@
       }
       if (!channel.id) continue;
       try {
-        var response = await fetch(ChannelsApi.rssUrl(channel.id), { credentials: 'omit' });
+        var response = await extensionFetch(ChannelsApi.rssUrl(channel.id), { credentials: 'omit' });
         var xml = await response.text();
         var parsed = ChannelsApi.parseChannelRss(xml);
         if (parsed.channelTitle && (!channel.title || channel.title.indexOf('http') === 0 || channel.title === channel.id)) {
